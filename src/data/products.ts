@@ -29,7 +29,7 @@ export const products: Product[] = [
     status: 'draft live',
     summary:
       'three-sided marketplace for str hosts, local experience and restaurant vendors, and guests, with jc, the trip planner, built in.',
-    intro: "one marketplace. three sides. an agent that plans inside it, not beside it. i built it because i'm an airbnb host in mexico who lives in the us, juggling local affiliate deals paid in cash, venmo and xoom, all tracked in one very tired spreadsheet. stackd fixes that host headache, finished with a little help from research, my ai assistant.",
+    intro: 'one marketplace. three sides. an agent that plans inside it, not beside it.',
     bits: [
       { num: '01', title: 'hosts', body: 'short-term rental hosts who want guests to experience the neighborhood, not just occupy a unit. upsell local, deepen stays, keep trust close.' },
       { num: '02', title: 'vendors', body: 'restaurants, guides, and experience makers listed where demand already lives: next to the stay, with booking that does not feel bolted on.' },
