@@ -29,7 +29,7 @@ export const products: Product[] = [
     status: 'draft live',
     summary:
       'three-sided marketplace for str hosts, local experience and restaurant vendors, and guests, with jc, the trip planner, built in.',
-    intro: 'one marketplace. three sides. an agent that plans inside it, not beside it. i host an airbnb in mexico, live in the us, and struggled to keep up with affiliate programs around my area, so i built a marketplace for it.',
+    intro: 'one marketplace. three sides. an agent that plans inside it, not beside it. i host an airbnb in mexico from the us, and keeping up with local affiliate programs got messy fast. this is my fix.',
     bits: [
       { num: '01', title: 'hosts', body: 'short-term rental hosts who want guests to experience the neighborhood, not just occupy a unit. upsell local, deepen stays, keep trust close.' },
       { num: '02', title: 'vendors', body: 'restaurants, guides, and experience makers listed where demand already lives: next to the stay, with booking that does not feel bolted on.' },
@@ -44,7 +44,7 @@ export const products: Product[] = [
     name: 'mars',
     status: 'live',
     summary: 'weekend project: spin mars, drop your birthday and look up. share your poster with me :)',
-    intro: 'built for fun. real nasa pixels. your birthday, from another planet. i built it one weekend, just for fun.',
+    intro: 'built for fun. real nasa pixels. your birthday, from another planet. a weekend side quest.',
     bits: [
       { num: '01', title: 'spin the globe', body: 'a full mars you can drag around. viking mosaic, valles facing you, no toy texture.' },
       { num: '02', title: 'birthday dive', body: 'type your full birthday and the camera drops you onto jezero looking up.' },
@@ -96,7 +96,7 @@ export const products: Product[] = [
     name: 'empsize',
     status: 'testflight beta',
     summary: 'bolds the start of every word so your eyes glide through text.',
-    intro: 'a safari and chrome extension. it bolds the first part of each word on any page, so you read with less effort. i found bionic reading and actually remembered what i read with it, so i made a little plugin that overlays it on whatever site i\'m on.',
+    intro: 'a safari and chrome extension. it bolds the first part of each word on any page, so you read with less effort. bionic reading is the first thing that made words actually stick for me, so now it rides along on every site i open.',
     icon: true,
     anchor: true,
     bits: [
@@ -114,7 +114,7 @@ export const products: Product[] = [
     summary:
       'learn and drill pool kick systems: the halfway rule, the plus system and corner-5.',
     intro:
-      'a mobile-first 3d browser game for learning pool kick systems on a true-scale table in a cigar lounge. installable, and it works offline. i wanted to learn the diamond method for three-rail kicks, so i made a game out of it.',
+      'a mobile-first 3d browser game for learning pool kick systems on a true-scale table in a cigar lounge. installable, and it works offline. i\'m learning three-rail kicks myself, and drilling them felt better as a game.',
     icon: true,
     bits: [
       { num: '01', title: 'one rail', body: 'the halfway rule: aim at the midpoint between the cue and your ball on the far rail.' },
