@@ -40,6 +40,39 @@ export const products: Product[] = [
     cta: { label: 'open stackd draft', href: 'https://stackdfinds.com' },
   },
   {
+    "id": "santaclo",
+    "name": "santacló",
+    "status": "live",
+    "summary": "secret santa, minus the group chat admin. one link, a list of names, and a little christmas magic.",
+    "intro": "a holiday side quest. pick a theme, set a budget, send one link and let everyone find their spot. no account needed to join.",
+    "bits": [
+      {
+        "num": "01",
+        "title": "one link",
+        "body": "add your people, nicknames and all. guests tap their name, confirm by email and get their own private link."
+      },
+      {
+        "num": "02",
+        "title": "the draw",
+        "body": "draw names now or schedule it for later. keep couples apart and let the secret stay secret."
+      },
+      {
+        "num": "03",
+        "title": "gift ideas",
+        "body": "wishlists and a gift guide sorted by budget, with product photos and links."
+      },
+      {
+        "num": "04",
+        "title": "ask your giftee",
+        "body": "send anonymous questions when the wishlist isn't enough. no need to give yourself away."
+      }
+    ],
+    "cta": {
+      "label": "open santacló",
+      "href": "https://santaclo.app"
+    }
+  },
+  {
     id: 'mars',
     name: 'mars',
     status: 'live',
