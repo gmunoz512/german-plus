@@ -1,1 +1,159 @@
-ZXhwb3J0IHR5cGUgQml0ID0geyBudW06IHN0cmluZzsgdGl0bGU6IHN0cmluZzsgYm9keTogc3RyaW5nIH0KCmV4cG9ydCB0eXBlIFByb2R1Y3QgPSB7CiAgLyoqIHNsdWc6IHVzZWQgZm9yIGtleXMsIGljb24gZmlsZSwgcHJpdmFjeS9zdXBwb3J0IHBhdGhzIGFuZCB0aGUgbWFpbHRvIHN1YmplY3QgKi8KICBpZDogc3RyaW5nCiAgbmFtZTogc3RyaW5nCiAgc3RhdHVzOiBzdHJpbmcKICBzdW1tYXJ5OiBzdHJpbmcKICAvKiogZmlyc3QgcGFyYWdyYXBoIGluc2lkZSB0aGUgZXhwYW5kZWQgY2FyZCAqLwogIGludHJvOiBzdHJpbmcKICAvKiogc2hvd3MgYCR7aWR9LWljb24ucG5nYCBuZXh0IHRvIHRoZSBpbnRybyAqLwogIGljb24/OiBib29sZWFuCiAgLyoqIHJlbmRlciB0aGUgPGxpPiB3aXRoIGlkPXtpZH0gc28gaXQgY2FuIGJlIGxpbmtlZCB0byAoI2VtcHNpemUpICovCiAgYW5jaG9yPzogYm9vbGVhbgogIGJpdHM6IEJpdFtdCiAgZnVuRmFjdD86IHsgbGFiZWw6IHN0cmluZzsgcXVvdGU6IHN0cmluZzsgYXV0aG9yOiBzdHJpbmc7IHNvdXJjZTogc3RyaW5nIH0KICAvKiogYmlnICJvcGVuIOKApiIgYnV0dG9uICovCiAgY3RhPzogeyBsYWJlbDogc3RyaW5nOyBocmVmOiBzdHJpbmcgfQogIC8qKiB0ZXN0ZmxpZ2h0IGZvb3RlcjogcmVhY2gtb3V0IGxpbmUgKyBwcml2YWN5IC8gc3VwcG9ydCAvIGdpdGh1YiAqLwogIGJldGE/OiB7IGdpdGh1Yjogc3RyaW5nIH0KICAvKiogcHJpdmFjeSAvIHN1cHBvcnQgZm9vdGVyIGxpbmtzLCB3aXRob3V0IHRoZSB0ZXN0ZmxpZ2h0IHJlYWNoLW91dCBsaW5lICovCiAgZG9jcz86IGJvb2xlYW4KfQoKZXhwb3J0IGNvbnN0IHByb2R1Y3RzOiBQcm9kdWN0W10gPSBbCiAgewogICAgaWQ6ICdzdGFja2QnLAogICAgbmFtZTogJ3N0YWNrZCcsCiAgICBzdGF0dXM6ICdkcmFmdCBsaXZlJywKICAgIHN1bW1hcnk6CiAgICAgICd0aHJlZS1zaWRlZCBtYXJrZXRwbGFjZSBmb3Igc3RyIGhvc3RzLCBsb2NhbCBleHBlcmllbmNlIGFuZCByZXN0YXVyYW50IHZlbmRvcnMsIGFuZCBndWVzdHMsIHdpdGggamMsIHRoZSB0cmlwIHBsYW5uZXIsIGJ1aWx0IGluLicsCiAgICBpbnRybzogJ29uZSBtYXJrZXRwbGFjZS4gdGhyZWUgc2lkZXMuIGFuIGFnZW50IHRoYXQgcGxhbnMgaW5zaWRlIGl0LCBub3QgYmVzaWRlIGl0LiBpIGhvc3QgYW4gYWlyYm5iIGluIG1leGljbyBmcm9tIHRoZSB1cywgYW5kIGtlZXBpbmcgdXAgd2l0aCBsb2NhbCBhZmZpbGlhdGUgcHJvZ3JhbXMgZ290IG1lc3N5IGZhc3QuIHRoaXMgaXMgbXkgZml4LicsCiAgICBiaXRzOiBbCiAgICAgIHsgbnVtOiAnMDEnLCB0aXRsZTogJ2hvc3RzJywgYm9keTogJ3Nob3J0LXRlcm0gcmVudGFsIGhvc3RzIHdobyB3YW50IGd1ZXN0cyB0byBleHBlcmllbmNlIHRoZSBuZWlnaGJvcmhvb2QsIG5vdCBqdXN0IG9jY3VweSBhIHVuaXQuIHVwc2VsbCBsb2NhbCwgZGVlcGVuIHN0YXlzLCBrZWVwIHRydXN0IGNsb3NlLicgfSwKICAgICAgeyBudW06ICcwMicsIHRpdGxlOiAndmVuZG9ycycsIGJvZHk6ICdyZXN0YXVyYW50cywgZ3VpZGVzLCBhbmQgZXhwZXJpZW5jZSBtYWtlcnMgbGlzdGVkIHdoZXJlIGRlbWFuZCBhbHJlYWR5IGxpdmVzOiBuZXh0IHRvIHRoZSBzdGF5LCB3aXRoIGJvb2tpbmcgdGhhdCBkb2VzIG5vdCBmZWVsIGJvbHRlZCBvbi4nIH0sCiAgICAgIHsgbnVtOiAnMDMnLCB0aXRsZTogJ2d1ZXN0cycsIGJvZHk6ICdndWVzdHMgd2hvIHdhbnQgYSB0cmlwIHRoYXQgZmVlbHMgY29tcG9zZWQsIG5vdCBjcm93ZGVkLiBkaXNjb3ZlciwgYm9vaywgYW5kIHdhbmRlciB3aXRoIGxlc3MgZnJpY3Rpb24gYW5kIG1vcmUgdGFzdGUuJyB9LAogICAgICB7IG51bTogJzA0JywgdGl0bGU6ICdqYycsIGJvZHk6ICdhbiBpbi1wcm9kdWN0IHRyaXAgcGxhbm5lci4gaXQgcmVhZHMgcHJlZmVyZW5jZXMsIGludmVudG9yeSwgYW5kIGNvbnRleHQsIHRoZW4gcHJvcG9zZXMgZGF5cyB0aGF0IGZlZWwgcGVyc29uYWwsIG5vdCBnZW5lcmljLicgfSwKICAgICAgeyBudW06ICcwNScsIHRpdGxlOiAndHJ1c3QgJiBib29raW5nJywgYm9keTogJ29uZSBsb29wIGZyb20gZGlzY292ZXJ5IHRvIGNvbmZpcm1hdGlvbi4gY2xlYXIgcm9sZXMsIGNsZWFyIGhhbmRvZmZzLCBhbmQgYSByZWNvcmQgZXZlcnlvbmUgY2FuIHN0YW5kIGJlaGluZC4nIH0sCiAgICBdLAogICAgY3RhOiB7IGxhYmVsOiAnb3BlbiBzdGFja2QgZHJhZnQnLCBocmVmOiAnaHR0cHM6Ly9zdGFja2RmaW5kcy5jb20nIH0sCiAgfSwKICB7CiAgICAiaWQiOiAic2FudGFjbG8iLAogICAgIm5hbWUiOiAic2FudGFjbMOzIiwKICAgICJzdGF0dXMiOiAibGl2ZSIsCiAgICAic3VtbWFyeSI6ICJzZWNyZXQgc2FudGEsIG1pbnVzIHRoZSBncm91cCBjaGF0IGFkbWluLiBvbmUgbGluaywgYSBsaXN0IG9mIG5hbWVzLCBhbmQgYSBsaXR0bGUgY2hyaXN0bWFzIG1hZ2ljLiIsCiAgICAiaW50cm8iOiAiYSBob2xpZGF5IHNpZGUgcXVlc3QuIHBpY2sgYSB0aGVtZSwgc2V0IGEgYnVkZ2V0LCBzZW5kIG9uZSBsaW5rIGFuZCBsZXQgZXZlcnlvbmUgZmluZCB0aGVpciBzcG90LiBubyBhY2NvdW50IG5lZWRlZCB0byBqb2luLiIsCiAgICAiYml0cyI6IFsKICAgICAgewogICAgICAgICJudW0iOiAiMDEiLAogICAgICAgICJ0aXRsZSI6ICJvbmUgbGluayIsCiAgICAgICAgImJvZHkiOiAiYWRkIHlvdXIgcGVvcGxlLCBuaWNrbmFtZXMgYW5kIGFsbC4gZ3Vlc3RzIHRhcCB0aGVpciBuYW1lLCBjb25maXJtIGJ5IGVtYWlsIGFuZCBnZXQgdGhlaXIgb3duIHByaXZhdGUgbGluay4iCiAgICAgIH0sCiAgICAgIHsKICAgICAgICAibnVtIjogIjAyIiwKICAgICAgICAidGl0bGUiOiAidGhlIGRyYXciLAogICAgICAgICJib2R5IjogImRyYXcgbmFtZXMgbm93IG9yIHNjaGVkdWxlIGl0IGZvciBsYXRlci4ga2VlcCBjb3VwbGVzIGFwYXJ0IGFuZCBsZXQgdGhlIHNlY3JldCBzdGF5IHNlY3JldC4iCiAgICAgIH0sCiAgICAgIHsKICAgICAgICAibnVtIjogIjAzIiwKICAgICAgICAidGl0bGUiOiAiZ2lmdCBpZGVhcyIsCiAgICAgICAgImJvZHkiOiAid2lzaGxpc3RzIGFuZCBhIDI0NS1naWZ0IGd1aWRlIHNvcnRlZCBieSBidWRnZXQsIHdpdGggcHJvZHVjdCBwaG90b3MgYW5kIGxpbmtzLiIKICAgICAgfSwKICAgICAgewogICAgICAgICJudW0iOiAiMDQiLAogICAgICAgICJ0aXRsZSI6ICJhc2sgeW91ciBnaWZ0ZWUiLAogICAgICAgICJib2R5IjogInNlbmQgYW5vbnltb3VzIHF1ZXN0aW9ucyB3aGVuIHRoZSB3aXNobGlzdCBpc24ndCBlbm91Z2guIG5vIG5lZWQgdG8gZ2l2ZSB5b3Vyc2VsZiBhd2F5LiIKICAgICAgfQogICAgXSwKICAgICJjdGEiOiB7CiAgICAgICJsYWJlbCI6ICJvcGVuIHNhbnRhY2zDsyIsCiAgICAgICJocmVmIjogImh0dHBzOi8vc2FudGFjbG8uYXBwIgogICAgfQogIH0sCiAgewogICAgaWQ6ICdtYXJzJywKICAgIG5hbWU6ICdtYXJzJywKICAgIHN0YXR1czogJ2xpdmUnLAogICAgc3VtbWFyeTogJ3dlZWtlbmQgcHJvamVjdDogc3BpbiBtYXJzLCBkcm9wIHlvdXIgYmlydGhkYXkgYW5kIGxvb2sgdXAuIHNoYXJlIHlvdXIgcG9zdGVyIHdpdGggbWUgOiknLAogICAgaW50cm86ICdidWlsdCBmb3IgZnVuLiByZWFsIG5hc2EgcGl4ZWxzLiB5b3VyIGJpcnRoZGF5LCBmcm9tIGFub3RoZXIgcGxhbmV0LiBhIHdlZWtlbmQgc2lkZSBxdWVzdC4nLAogICAgYml0czogWwogICAgICB7IG51bTogJzAxJywgdGl0bGU6ICdzcGluIHRoZSBnbG9iZScsIGJvZHk6ICdhIGZ1bGwgbWFycyB5b3UgY2FuIGRyYWcgYXJvdW5kLiB2aWtpbmcgbW9zYWljLCB2YWxsZXMgZmFjaW5nIHlvdSwgbm8gdG95IHRleHR1cmUuJyB9LAogICAgICB7IG51bTogJzAyJywgdGl0bGU6ICdiaXJ0aGRheSBkaXZlJywgYm9keTogJ3R5cGUgeW91ciBmdWxsIGJpcnRoZGF5IGFuZCB0aGUgY2FtZXJhIGRyb3BzIHlvdSBvbnRvIGplemVybyBsb29raW5nIHVwLicgfSwKICAgICAgeyBudW06ICcwMycsIHRpdGxlOiAnbmlnaHQgZnJvbSBtYXJzJywgYm9keTogJ3NhbWUgaWF1IGNvbnN0ZWxsYXRpb25zIGFzIGVhcnRoLCBqdXN0IG9yaWVudGVkIGZyb20gdGhlIGNyYXRlci4gcGhvYm9zIGFuZCBkZWltb3MgdGFnZ2luZyBhbG9uZy4nIH0sCiAgICAgIHsgbnVtOiAnMDQnLCB0aXRsZTogJ3JlYWwgZ3JvdW5kJywgYm9keTogJ3BlcnNldmVyYW5jZSBtYXN0Y2FtLXogcGhvdG9zIHVuZGVyZm9vdC4gYnVpbHQgZm9yIGZ1biwgd2l0aCByZWFsIG5hc2EgcGl4ZWxzLicgfSwKICAgIF0sCiAgICBjdGE6IHsgbGFiZWw6ICdvcGVuIGJpcnRoZGF5IGluIG1hcnMnLCBocmVmOiAnaHR0cHM6Ly9nbXVub3o1MTIuZ2l0aHViLmlvL21hcnMtc2t5LycgfSwKICB9LAogIHsKICAgIGlkOiAnaW50ZXJnYWxhY3RpYy1zY2FsZScsCiAgICBuYW1lOiAnaW50ZXJnYWxhY3RpYyBzY2FsZScsCiAgICBzdGF0dXM6ICdsaXZlJywKICAgIHN1bW1hcnk6ICdzd2lwZSBmcm9tIGEgZHdhcmYgcGxhbmV0IHRvIHRoZSBlZGdlIG9mIHRoZSBvYnNlcnZhYmxlIHVuaXZlcnNlLCBvbmUgb2JqZWN0IGF0IGEgdGltZSwgYWxsIGF0IHRydWUgc2NhbGUuJywKICAgIGludHJvOgogICAgICAnYSBzbGlkZXNob3cgb2Ygc3BhY2UsIHNtYWxsZXN0IHRvIGJpZ2dlc3QuIGVhY2ggc2xpZGUgcHV0cyBvbmUgb2JqZWN0IG5leHQgdG8gdGhlIG9uZSBiZWZvcmUgaXQgYXQgdHJ1ZSBzaXplLCBmcm9tIGEgZHdhcmYgcGxhbmV0IHVwIHRvIHRoZSB3aG9sZSBvYnNlcnZhYmxlIHVuaXZlcnNlLCBzbyB5b3UgY2FuIGFjdHVhbGx5IGZlZWwgaG93IGJpZyB0aGluZ3MgZ2V0LicsCiAgICBiaXRzOiBbCiAgICAgIHsgbnVtOiAnMDEnLCB0aXRsZTogJ3RydWUgc2NhbGUnLCBib2R5OiAnY2VyZXMgdG8gdGhlIG9ic2VydmFibGUgdW5pdmVyc2UsIDQ4IHN0b3BzLiBlYWNoIG9uZSBzaXRzIG5leHQgdG8gdGhlIGxhc3QgYXQgcmVhbCByZWxhdGl2ZSBzaXplLicgfSwKICAgICAgeyBudW06ICcwMicsIHRpdGxlOiAnZHJhZyBpdCBhcm91bmQnLCBib2R5OiAnc3BpbiBwbGFuZXRzLCBzdGFycywgZ2FsYXhpZXMgYW5kIG5lYnVsYWUgaW4gM2QuIGZsYXJlcyByaXNlIGFuZCBzaW5rIGJhY2sgaW50byB0aGUgaG90dGVzdCBzdGFycy4nIH0sCiAgICAgIHsgbnVtOiAnMDMnLCB0aXRsZTogJ3JlYWwgcGl4ZWxzJywgYm9keTogImh1YmJsZSwgd2ViYiBhbmQgZXNvIGltYWdlcyB3aGVyZSB0aGV5IGV4aXN0LCBoYW5kLWJ1aWx0IHJlbmRlcnMgd2hlcmUgdGhleSBkb24ndC4iIH0sCiAgICAgIHsgbnVtOiAnMDQnLCB0aXRsZTogJ3N0aWxsIGdyb3dpbmcnLCBib2R5OiAndGhlIGxhc3Qgc2xpZGUgc2xvd2x5IGV4cGFuZHMsIGJlY2F1c2UgdGhlIHVuaXZlcnNlIGRvZXMgdG9vLicgfSwKICAgIF0sCiAgICBmdW5GYWN0OiB7CiAgICAgIGxhYmVsOiAnZnVuIGZhY3QnLAogICAgICBxdW90ZTogJ+KAnGlmIHRoZSBzdW4gd2VyZSB0aGUgc2l6ZSBvZiBhIGhvdCB0dWIsIGVhcnRoIHdvdWxkIGJlIHRoZSBzaXplIG9mIGEgc2VzYW1lIHNlZWQu4oCdJywKICAgICAgYXV0aG9yOiAnbmVpbCBkZWdyYXNzZSB0eXNvbiAmIGxpbmRzZXkgbnl4IHdhbGtlcicsCiAgICAgIHNvdXJjZTogJ2xvc3QgaW4gc3BhY2U6IDUsMDAwIGZhY3RzIGZvciBuYXZpZ2F0aW5nIHRoZSB1bml2ZXJzZScsCiAgICB9LAogICAgY3RhOiB7IGxhYmVsOiAnb3BlbiBpbnRlcmdhbGFjdGljIHNjYWxlJywgaHJlZjogJ2h0dHBzOi8vZ211bm96NTEyLmdpdGh1Yi5pby9pbnRlcmdhbGFjdGljLXNjYWxlLycgfSwKICB9LAogIHsKICAgIGlkOiAnc2FmZWtlZXAnLAogICAgbmFtZTogJ3NhZmVrZWVwJywKICAgIHN0YXR1czogJ2xpdmUnLAogICAgc3VtbWFyeTogJ2FkZCBhIHZvaWNlIG5vdGUgdG8gYSBwaG90bywgcmVtZW1iZXIgaXQgZm9yZXZlci4nLAogICAgaW50cm86CiAgICAgICdhIG5hdGl2ZSBpcGhvbmUgYXBwIChzd2lmdHVpLCBpb3MgMTYrKS4gaXQgc2F2ZXMgYSB2b2ljZSBub3RlIGludG8gYSBsaXZlIHBob3RvIGNvcHkgb2YgeW91ciBwaWN0dXJlLCBzbyB5b3UgY2FuIHByZXNzIGFuZCBob2xkIHRvIGhlYXIgaXQuJywKICAgIGljb246IHRydWUsCiAgICBiaXRzOiBbCiAgICAgIHsgbnVtOiAnMDEnLCB0aXRsZTogJ3ByZXNzIGFuZCBob2xkJywgYm9keTogJ3RoZSB2b2ljZSBub3RlIGxpdmVzIGluc2lkZSBhIGxpdmUgcGhvdG8gY29weSBvZiB5b3VyIHBpY3R1cmUuIGhvbGQgdGhlIHBob3RvLCBoZWFyIHRoZSBtb21lbnQuJyB9LAogICAgICB7IG51bTogJzAyJywgdGl0bGU6ICdmcm9tIG1lc3NhZ2VzJywgYm9keTogJ2FuIGltZXNzYWdlIGFwcDogY29weSBhIHZvaWNlIG5vdGUgaW4gdGhlIHRocmVhZCwgYWRkIGl0IHRvIGEgcGhvdG8gd2l0aG91dCBsZWF2aW5nIHRoZSBjaGF0LicgfSwKICAgICAgeyBudW06ICcwMycsIHRpdGxlOiAnZnJvbSB2b2ljZSBtZW1vcycsIGJvZHk6ICdzaGFyZSBhIG1lbW8gdG8gc2FmZWtlZXAgYW5kIHBpY2sgdGhlIHBob3RvIGl0IGJlbG9uZ3MgdG8uJyB9LAogICAgICB7IG51bTogJzA0JywgdGl0bGU6ICdvcmlnaW5hbCB1bnRvdWNoZWQnLCBib2R5OiAneW91ciBvcmlnaW5hbCBwaG90byBpcyBuZXZlciBjaGFuZ2VkLiBzYWZla2VlcCBvbmx5IHNhdmVzIGEgbmV3IGNvcHkuJyB9LAogICAgXSwKICAgIGN0YTogeyBsYWJlbDogJ29wZW4gb24gdGhlIGFwcCBzdG9yZScsIGhyZWY6ICdodHRwczovL2FwcHMuYXBwbGUuY29tL3VzL2FwcC9zYWZla2VlcC1oZWFyLXlvdXItcGhvdG9zL2lkNjgxNjc1NzkzOScgfSwKICAgIGRvY3M6IHRydWUsCiAgfSwKICB7CiAgICBpZDogJ2VtcHNpemUnLAogICAgbmFtZTogJ2VtcHNpemUnLAogICAgc3RhdHVzOiAndGVzdGZsaWdodCBiZXRhJywKICAgIHN1bW1hcnk6ICdib2xkcyB0aGUgc3RhcnQgb2YgZXZlcnkgd29yZCBzbyB5b3VyIGV5ZXMgZ2xpZGUgdGhyb3VnaCB0ZXh0LicsCiAgICBpbnRybzogJ2Egc2FmYXJpIGFuZCBjaHJvbWUgZXh0ZW5zaW9uLiBpdCBib2xkcyB0aGUgZmlyc3QgcGFydCBvZiBlYWNoIHdvcmQgb24gYW55IHBhZ2UsIHNvIHlvdSByZWFkIHdpdGggbGVzcyBlZmZvcnQuIGJpb25pYyByZWFkaW5nIGlzIHRoZSBmaXJzdCB0aGluZyB0aGF0IG1hZGUgd29yZHMgYWN0dWFsbHkgc3RpY2sgZm9yIG1lLCBzbyBub3cgaXQgcmlkZXMgYWxvbmcgb24gZXZlcnkgc2l0ZSBpIG9wZW4uJywKICAgIGljb246IHRydWUsCiAgICBhbmNob3I6IHRydWUsCiAgICBiaXRzOiBbCiAgICAgIHsgbnVtOiAnMDEnLCB0aXRsZTogJ3NhZmFyaSBhbmQgY2hyb21lJywgYm9keTogJ3dvcmtzIGluIHNhZmFyaSBvbiBpcGhvbmUsIGlwYWQgYW5kIG1hYywgcGx1cyBjaHJvbWUuJyB9LAogICAgICB7IG51bTogJzAyJywgdGl0bGU6ICdvbmUgYmlnIHN3aXRjaCcsIGJvZHk6ICd0YXAgdGhlIGljb24sIGZsaXAgaXQgb24gZm9yIHRoZSBzaXRlIHlvdSBhcmUgb24uJyB9LAogICAgICB7IG51bTogJzAzJywgdGl0bGU6ICd0dW5lIHRoZSBib2xkJywgYm9keTogJ2Nob29zZSBob3cgbXVjaCBvZiBlYWNoIHdvcmQgZ2V0cyBib2xkZWQuJyB9LAogICAgICB7IG51bTogJzA0JywgdGl0bGU6ICdzdGF5cyBvdXQgb2YgdGhlIHdheScsIGJvZHk6ICdsZWF2ZXMgY29kZSwgaW5wdXRzIGFuZCBsaW5rcyBhbG9uZS4gbm8gdHJhY2tpbmcsIG5vIG5ldHdvcmsuJyB9LAogICAgXSwKICAgIGJldGE6IHsgZ2l0aHViOiAnaHR0cHM6Ly9naXRodWIuY29tL2dtdW5vejUxMi9mb2N1cy1yZWFkZXInIH0sCiAgfSwKICB7CiAgICBpZDogJ2RpYW1vbmQtdHJhaW5lcicsCiAgICBuYW1lOiAnZGlhbW9uZCB0cmFpbmVyJywKICAgIHN0YXR1czogJ2JldGEnLAogICAgc3VtbWFyeToKICAgICAgJ2xlYXJuIGFuZCBkcmlsbCBwb29sIGtpY2sgc3lzdGVtczogdGhlIGhhbGZ3YXkgcnVsZSwgdGhlIHBsdXMgc3lzdGVtIGFuZCBjb3JuZXItNS4nLAogICAgaW50cm86CiAgICAgICdhIG1vYmlsZS1maXJzdCAzZCBicm93c2VyIGdhbWUgZm9yIGxlYXJuaW5nIHBvb2wga2ljayBzeXN0ZW1zIG9uIGEgdHJ1ZS1zY2FsZSB0YWJsZSBpbiBhIGNpZ2FyIGxvdW5nZS4gaW5zdGFsbGFibGUsIGFuZCBpdCB3b3JrcyBvZmZsaW5lLiBpXCdtIGxlYXJuaW5nIHRocmVlLXJhaWwga2lja3MgbXlzZWxmLCBhbmQgZHJpbGxpbmcgdGhlbSBmZWx0IGJldHRlciBhcyBhIGdhbWUuJywKICAgIGljb246IHRydWUsCiAgICBiaXRzOiBbCiAgICAgIHsgbnVtOiAnMDEnLCB0aXRsZTogJ29uZSByYWlsJywgYm9keTogJ3RoZSBoYWxmd2F5IHJ1bGU6IGFpbSBhdCB0aGUgbWlkcG9pbnQgYmV0d2VlbiB0aGUgY3VlIGFuZCB5b3VyIGJhbGwgb24gdGhlIGZhciByYWlsLicgfSwKICAgICAgeyBudW06ICcwMicsIHRpdGxlOiAndHdvIHJhaWxzJywgYm9keTogJ3RoZSBwbHVzIHN5c3RlbS4gZ28gb2ZmIHRoZSBmYXIgc2hvcnQgcmFpbCBmaXJzdC4gY3VlICsgYWltID0gYXJyaXZhbCwgc28gYWltID0gdGFyZ2V0IOKIkiBjdWUuJyB9LAogICAgICB7IG51bTogJzAzJywgdGl0bGU6ICd0aHJlZSByYWlscycsIGJvZHk6ICd0aGUgY29ybmVyLTUgZGlhbW9uZCBzeXN0ZW0uIGN1ZSDiiJIgYWltID0gYXJyaXZhbCwgc28gYWltID0gY3VlIOKIkiB0YXJnZXQuJyB9LAogICAgICB7IG51bTogJzA0JywgdGl0bGU6ICd0cnVlLXNjYWxlIHRhYmxlJywgYm9keTogJ2RyYXduIHRvIHdwYSA5LWZ0IHNwZWNzLCBpbiBhIGNpZ2FyIGxvdW5nZS4gYSBwd2EgeW91IGNhbiBpbnN0YWxsIGFuZCBwbGF5IG9mZmxpbmUuJyB9LAogICAgXSwKICB9LApdCg==
+export type Bit = { num: string; title: string; body: string }
+
+export type Product = {
+  /** slug: used for keys, icon file, privacy/support paths and the mailto subject */
+  id: string
+  name: string
+  status: string
+  summary: string
+  /** first paragraph inside the expanded card */
+  intro: string
+  /** shows `${id}-icon.png` next to the intro */
+  icon?: boolean
+  /** render the <li> with id={id} so it can be linked to (#empsize) */
+  anchor?: boolean
+  bits: Bit[]
+  funFact?: { label: string; quote: string; author: string; source: string }
+  /** big "open …" button */
+  cta?: { label: string; href: string }
+  /** testflight footer: reach-out line + privacy / support / github */
+  beta?: { github: string }
+  /** privacy / support footer links, without the testflight reach-out line */
+  docs?: boolean
+}
+
+export const products: Product[] = [
+  {
+    id: 'stackd',
+    name: 'stackd',
+    status: 'draft live',
+    summary:
+      'three-sided marketplace for str hosts, local experience and restaurant vendors, and guests, with jc, the trip planner, built in.',
+    intro: 'one marketplace. three sides. an agent that plans inside it, not beside it. i host an airbnb in mexico from the us, and keeping up with local affiliate programs got messy fast. this is my fix.',
+    bits: [
+      { num: '01', title: 'hosts', body: 'short-term rental hosts who want guests to experience the neighborhood, not just occupy a unit. upsell local, deepen stays, keep trust close.' },
+      { num: '02', title: 'vendors', body: 'restaurants, guides, and experience makers listed where demand already lives: next to the stay, with booking that does not feel bolted on.' },
+      { num: '03', title: 'guests', body: 'guests who want a trip that feels composed, not crowded. discover, book, and wander with less friction and more taste.' },
+      { num: '04', title: 'jc', body: 'an in-product trip planner. it reads preferences, inventory, and context, then proposes days that feel personal, not generic.' },
+      { num: '05', title: 'trust & booking', body: 'one loop from discovery to confirmation. clear roles, clear handoffs, and a record everyone can stand behind.' },
+    ],
+    cta: { label: 'open stackd draft', href: 'https://stackdfinds.com' },
+  },
+  {
+    "id": "santaclo",
+    "name": "santacló",
+    "status": "live",
+    "summary": "secret santa, minus the group chat admin. one link, a list of names, and a little christmas magic.",
+    "intro": "a holiday side quest. pick a theme, set a budget, send one link and let everyone find their spot. no account needed to join.",
+    "bits": [
+      {
+        "num": "01",
+        "title": "one link",
+        "body": "add your people, nicknames and all. guests tap their name, confirm by email and get their own private link."
+      },
+      {
+        "num": "02",
+        "title": "the draw",
+        "body": "draw names now or schedule it for later. keep couples apart and let the secret stay secret."
+      },
+      {
+        "num": "03",
+        "title": "gift ideas",
+        "body": "wishlists and a 245-gift guide sorted by budget, with product photos and links."
+      },
+      {
+        "num": "04",
+        "title": "ask your giftee",
+        "body": "send anonymous questions when the wishlist isn't enough. no need to give yourself away."
+      }
+    ],
+    "cta": {
+      "label": "open santacló",
+      "href": "https://santaclo.app"
+    }
+  },
+  {
+    id: 'mars',
+    name: 'mars',
+    status: 'live',
+    summary: 'weekend project: spin mars, drop your birthday and look up. share your poster with me :)',
+    intro: 'built for fun. real nasa pixels. your birthday, from another planet. a weekend side quest.',
+    bits: [
+      { num: '01', title: 'spin the globe', body: 'a full mars you can drag around. viking mosaic, valles facing you, no toy texture.' },
+      { num: '02', title: 'birthday dive', body: 'type your full birthday and the camera drops you onto jezero looking up.' },
+      { num: '03', title: 'night from mars', body: 'same iau constellations as earth, just oriented from the crater. phobos and deimos tagging along.' },
+      { num: '04', title: 'real ground', body: 'perseverance mastcam-z photos underfoot. built for fun, with real nasa pixels.' },
+    ],
+    cta: { label: 'open birthday in mars', href: 'https://gmunoz512.github.io/mars-sky/' },
+  },
+  {
+    id: 'intergalactic-scale',
+    name: 'intergalactic scale',
+    status: 'live',
+    summary: 'swipe from a dwarf planet to the edge of the observable universe, one object at a time, all at true scale.',
+    intro:
+      'a slideshow of space, smallest to biggest. each slide puts one object next to the one before it at true size, from a dwarf planet up to the whole observable universe, so you can actually feel how big things get.',
+    bits: [
+      { num: '01', title: 'true scale', body: 'ceres to the observable universe, 48 stops. each one sits next to the last at real relative size.' },
+      { num: '02', title: 'drag it around', body: 'spin planets, stars, galaxies and nebulae in 3d. flares rise and sink back into the hottest stars.' },
+      { num: '03', title: 'real pixels', body: "hubble, webb and eso images where they exist, hand-built renders where they don't." },
+      { num: '04', title: 'still growing', body: 'the last slide slowly expands, because the universe does too.' },
+    ],
+    funFact: {
+      label: 'fun fact',
+      quote: '“if the sun were the size of a hot tub, earth would be the size of a sesame seed.”',
+      author: 'neil degrasse tyson & lindsey nyx walker',
+      source: 'lost in space: 5,000 facts for navigating the universe',
+    },
+    cta: { label: 'open intergalactic scale', href: 'https://gmunoz512.github.io/intergalactic-scale/' },
+  },
+  {
+    id: 'safekeep',
+    name: 'safekeep',
+    status: 'live',
+    summary: 'add a voice note to a photo, remember it forever.',
+    intro:
+      'a native iphone app (swiftui, ios 16+). it saves a voice note into a live photo copy of your picture, so you can press and hold to hear it.',
+    icon: true,
+    bits: [
+      { num: '01', title: 'press and hold', body: 'the voice note lives inside a live photo copy of your picture. hold the photo, hear the moment.' },
+      { num: '02', title: 'from messages', body: 'an imessage app: copy a voice note in the thread, add it to a photo without leaving the chat.' },
+      { num: '03', title: 'from voice memos', body: 'share a memo to safekeep and pick the photo it belongs to.' },
+      { num: '04', title: 'original untouched', body: 'your original photo is never changed. safekeep only saves a new copy.' },
+    ],
+    cta: { label: 'open on the app store', href: 'https://apps.apple.com/us/app/safekeep-hear-your-photos/id6816757939' },
+    docs: true,
+  },
+  {
+    id: 'empsize',
+    name: 'empsize',
+    status: 'testflight beta',
+    summary: 'bolds the start of every word so your eyes glide through text.',
+    intro: 'a safari and chrome extension. it bolds the first part of each word on any page, so you read with less effort. bionic reading is the first thing that made words actually stick for me, so now it rides along on every site i open.',
+    icon: true,
+    anchor: true,
+    bits: [
+      { num: '01', title: 'safari and chrome', body: 'works in safari on iphone, ipad and mac, plus chrome.' },
+      { num: '02', title: 'one big switch', body: 'tap the icon, flip it on for the site you are on.' },
+      { num: '03', title: 'tune the bold', body: 'choose how much of each word gets bolded.' },
+      { num: '04', title: 'stays out of the way', body: 'leaves code, inputs and links alone. no tracking, no network.' },
+    ],
+    beta: { github: 'https://github.com/gmunoz512/focus-reader' },
+  },
+  {
+    id: 'diamond-trainer',
+    name: 'diamond trainer',
+    status: 'beta',
+    summary:
+      'learn and drill pool kick systems: the halfway rule, the plus system and corner-5.',
+    intro:
+      'a mobile-first 3d browser game for learning pool kick systems on a true-scale table in a cigar lounge. installable, and it works offline. i\'m learning three-rail kicks myself, and drilling them felt better as a game.',
+    icon: true,
+    bits: [
+      { num: '01', title: 'one rail', body: 'the halfway rule: aim at the midpoint between the cue and your ball on the far rail.' },
+      { num: '02', title: 'two rails', body: 'the plus system. go off the far short rail first. cue + aim = arrival, so aim = target − cue.' },
+      { num: '03', title: 'three rails', body: 'the corner-5 diamond system. cue − aim = arrival, so aim = cue − target.' },
+      { num: '04', title: 'true-scale table', body: 'drawn to wpa 9-ft specs, in a cigar lounge. a pwa you can install and play offline.' },
+    ],
+  },
+]
