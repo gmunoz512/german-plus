@@ -44,7 +44,7 @@ export const products: Product[] = [
     "name": "santacló",
     "status": "live",
     "summary": "secret santa, minus the group chat admin. one link, a list of names, and a little christmas magic.",
-    "intro": "a holiday side quest. pick a theme, set a budget, send one link and let everyone find their spot. no account needed to join.",
+    "intro": "a holiday side quest. it started because i couldn't remember which app we'd used for secret santa the year before — when someone reminded me it was elfster, a friend joked i bet you could build that. challenge accepted. pick a theme, set a budget, send one link and let everyone find their spot. no account needed to join.",
     "bits": [
       {
         "num": "01",
