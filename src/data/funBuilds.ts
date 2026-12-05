@@ -1,9 +1,1 @@
-export const funBuilds = [
-  { name: 'stackd', href: 'https://stackdfinds.com' },
-  { name: 'safekeep', href: 'https://github.com/gmunoz512/safekeep' },
-  { name: 'empsize', href: 'https://github.com/gmunoz512/focus-reader' },
-  { name: 'birthday in mars', href: 'https://github.com/gmunoz512/mars-sky' },
-  { name: 'intergalactic scale', href: 'https://github.com/gmunoz512/intergalactic-scale' },
-  { name: 'diamond trainer', href: 'https://diamond-trainer.h9dzwb9d62.workers.dev' },
-  {"name":"santacló (private repo)","href":"https://github.com/gmunoz512/secret-santa"},
-]
+ZXhwb3J0IGNvbnN0IGZ1bkJ1aWxkcyA9IFtcbiAgeyBuYW1lOiAnc3RhY2tkJywgaHJlZjogJ2h0dHBzOi8vc3RhY2tkZmluZHMuY29tJyB9LFxuICB7IG5hbWU6ICdzYWZla2VlcCcsIGhyZWY6ICdodHRwczovL2dpdGh1Yi5jb20vZ211bm96NTEyL3NhZmVrZWVwJyB9LFxuICB7IG5hbWU6ICdlbXBzaXplJywgaHJlZjogJ2h0dHBzOi8vZ2l0aHViLmNvbS9nbXVub3o1MTIvZm9jdXMtcmVhZGVyJyB9LFxuICB7IG5hbWU6ICdiaXJ0aGRheSBpbiBtYXJzJywgaHJlZjogJ2h0dHBzOi8vZ2l0aHViLmNvbS9nbXVub3o1MTIvbWFycy1za3knIH0sXG4gIHsgbmFtZTogJ2ludGVyZ2FsYWN0aWMgc2NhbGUnLCBocmVmOiAnaHR0cHM6Ly9naXRodWIuY29tL2dtdW5vejUxMi9pbnRlcmdhbGFjdGljLXNjYWxlJyB9LFxuICB7IG5hbWU6ICdkaWFtb25kIHRyYWluZXInLCBocmVmOiAnaHR0cHM6Ly9kaWFtb25kLXRyYWluZXIuaDlkendjOWQ2Mi53b3JrZXJzLmRldicgfSxcbiAgeyBuYW1lOiAnc2FudGFjbMOzJywgaHJlZjogJ2h0dHBzOi8vZ2l0aHViLmNvbS9nbXVub3o1MTIvc2VjcmV0LXNhbnRhJyB9LFxuXVxu
