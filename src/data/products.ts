@@ -59,7 +59,7 @@ export const products: Product[] = [
       {
         "num": "03",
         "title": "gift ideas",
-        "body": "wishlists and a 245-gift guide sorted by budget, with product photos and links."
+        "body": "wishlists and a 272-gift guide sorted by budget, with product photos and links."
       },
       {
         "num": "04",
