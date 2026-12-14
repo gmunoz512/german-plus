@@ -806,6 +806,7 @@ body.presentation #exitPresentation{display:block}
         </div>
         <button class="ghost-btn" id="peekBtn" aria-pressed="false">Host peek at questions</button>
         <button class="ghost-btn" id="soundBtn" aria-pressed="true">Sound on</button>
+        <button class="ghost-btn" id="musicBtn" aria-pressed="true">🎵 Music on</button>
         <button class="ghost-btn" id="editQuestionsBtn">✎ Edit Questions</button>
       </div>
       <div class="card tv-card" id="tvCard">
@@ -889,6 +890,7 @@ body.presentation #exitPresentation{display:block}
         <button class="strike-btn" id="strikeBtn">STRIKE ✕</button>
         <button class="ghost-btn" id="answerKeyBtn" aria-pressed="false" aria-controls="answerKeyPanel">🔑 Host answer key</button>
         <button class="ghost-btn" id="presentationBtn2">📺 Presentation</button>
+        <button class="ghost-btn" id="musicBtn2" aria-pressed="true">🎵 Music on</button>
         <button class="award-btn hidden" id="revealAllBtn">Reveal the rest</button>
         <button class="big-btn hidden" id="nextRoundBtn">Back to categories</button>
       </div>
@@ -1137,6 +1139,7 @@ var state = {
   teams:[{name:"Los Primos",score:0},{name:"Team No Sleep",score:0}],
   multiplier:1,
   sound:true,
+  music:true,
   peek:false,
   answerKey:false,
   played:{},               /* "catIdx-qIdx" -> true */
@@ -1199,12 +1202,21 @@ function buildBulbs(){
 }
 
 /* ================= Sound ================= */
-var audioCtx=null;
+var audioCtx=null, musicGain=null;
+function ensureAudio(){
+  if(!audioCtx){
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    musicGain=audioCtx.createGain(); musicGain.gain.value=0;
+    var comp=audioCtx.createDynamicsCompressor();
+    musicGain.connect(comp); comp.connect(audioCtx.destination);
+  }
+  if(audioCtx.state==="suspended") audioCtx.resume();
+  return audioCtx;
+}
 function beep(freq,dur,type,delay){
   if(!state.sound) return;
   try{
-    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended") audioCtx.resume();
+    ensureAudio();
     var t=audioCtx.currentTime+(delay||0);
     var o=audioCtx.createOscillator(), g=audioCtx.createGain();
     o.type=type||"sine"; o.frequency.value=freq;
@@ -1212,6 +1224,102 @@ function beep(freq,dur,type,delay){
     o.connect(g); g.connect(audioCtx.destination);
     o.start(t); o.stop(t+dur+.02);
   }catch(e){}
+}
+/* Original synthesized game-show theme loop (no copyrighted recording):
+   funky bass, brass-style stabs, drums and a bright riff, all WebAudio. */
+var music={playing:false,timer:null,step:0,nextTime:0,started:false};
+var MUSIC_BPM=116, MUSIC_STEPS=64; /* 4 bars of 16ths */
+function mf(midi){return 440*Math.pow(2,(midi-69)/12);}
+function musicNote(midi,t,dur,type,vol,detune){
+  var o=audioCtx.createOscillator(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
+  o.type=type; o.frequency.value=mf(midi); o.detune.value=detune||0;
+  f.type="lowpass"; f.frequency.setValueAtTime(3200,t);
+  f.frequency.exponentialRampToValueAtTime(900,t+dur);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.012);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(f); f.connect(g); g.connect(musicGain);
+  o.start(t); o.stop(t+dur+.03);
+}
+function musicNoise(t,dur,vol,freq,type){
+  var len=Math.max(1,(audioCtx.sampleRate*dur)|0);
+  var buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=audioCtx.createBufferSource(); src.buffer=buf;
+  var f=audioCtx.createBiquadFilter(); f.type=type||"highpass"; f.frequency.value=freq;
+  var g=audioCtx.createGain(); g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f); f.connect(g); g.connect(musicGain); src.start(t);
+}
+function musicKick(t){
+  var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type="sine"; o.frequency.setValueAtTime(150,t);
+  o.frequency.exponentialRampToValueAtTime(48,t+.12);
+  g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+.18);
+}
+function scheduleMusicStep(step,t){
+  var bar=(step/16)|0, s=step%16;
+  /* Chords per bar: C, F, C, G (original progression) */
+  var roots=[36,41,36,43], chords=[[60,64,67],[60,65,69],[60,64,67],[59,62,67]];
+  var root=roots[bar], chord=chords[bar];
+  /* Drums */
+  if(s%4===0||s===10) musicKick(t);
+  if(s===4||s===12) musicNoise(t,.14,.20,1400,"bandpass"); /* snare */
+  if(s%2===0) musicNoise(t,.035,s%4===2?.075:.045,7500); /* hats */
+  if(s===14) musicNoise(t,.05,.05,7500);
+  /* Funk bass line */
+  var bassPat={0:0,3:0,6:12,8:0,11:7,14:10};
+  if(bassPat[s]!==undefined) musicNote(root+bassPat[s],t,.20,"triangle",.34);
+  if(s===0) musicNote(root-0,t,.24,"sine",.20);
+  /* Brass stabs on syncopated hits */
+  if(s===0||s===7||s===8||(bar===3&&s===14)){
+    var dur=(s===0?.30:.16);
+    chord.forEach(function(n){musicNote(n,t,dur,"sawtooth",.055,-6);musicNote(n,t,dur,"sawtooth",.055,6);});
+  }
+  /* Bright original riff */
+  var riff={0:72,2:76,4:79,6:76,8:81,10:79,12:76,14:74};
+  if(bar===3) riff={0:74,2:79,4:83,6:79,8:81,10:79,12:76,14:72};
+  if(riff[s]!==undefined) musicNote(riff[s],t,.17,"square",.045);
+  /* Sparkle arpeggio in bars 2 and 4 */
+  if((bar===1||bar===3)&&s%4===2) musicNote(chord[(s/4|0)%3]+12,t,.14,"triangle",.05);
+}
+function musicScheduler(){
+  if(!music.playing)return;
+  var stepDur=60/MUSIC_BPM/4;
+  while(music.nextTime<audioCtx.currentTime+.18){
+    scheduleMusicStep(music.step,music.nextTime);
+    music.step=(music.step+1)%MUSIC_STEPS;
+    music.nextTime+=stepDur;
+  }
+}
+function updateMusicButtons(){
+  ["musicBtn","musicBtn2"].forEach(function(id){
+    var b=$(id); if(!b)return;
+    b.textContent=state.music?"🎵 Music on":"🎵 Music off";
+    b.setAttribute("aria-pressed",state.music);
+    b.classList.toggle("on",!state.music);
+  });
+}
+function startMusic(){
+  if(!state.sound||!state.music||music.playing)return;
+  try{
+    ensureAudio();
+    music.playing=true; music.started=true;
+    music.step=0; music.nextTime=audioCtx.currentTime+.06;
+    musicGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    musicGain.gain.setTargetAtTime(.55,audioCtx.currentTime,.25);
+    musicScheduler();
+    clearInterval(music.timer); music.timer=setInterval(musicScheduler,40);
+  }catch(e){}
+}
+function stopMusic(){
+  music.playing=false; clearInterval(music.timer);
+  if(audioCtx&&musicGain)musicGain.gain.setTargetAtTime(0,audioCtx.currentTime,.08);
+}
+function toggleMusic(){
+  state.music=!state.music; updateMusicButtons();
+  if(state.music)startMusic(); else stopMusic();
+  scheduleSync();
 }
 function ding(){ beep(880,.22,"sine",0); beep(1318,.3,"sine",.09); }
 function buzz(){ beep(150,.55,"sawtooth",0); beep(140,.55,"sawtooth",.02); }
@@ -1325,8 +1433,14 @@ $("soundBtn").addEventListener("click",function(){
   this.classList.toggle("on",!state.sound);
   this.setAttribute("aria-pressed",state.sound);
   this.textContent=state.sound?"Sound on":"Sound off";
-  if(state.sound) ding();
+  if(state.sound){ ding(); startMusic(); } else stopMusic();
 });
+["musicBtn","musicBtn2"].forEach(function(id){
+  var b=$(id); if(b)b.addEventListener("click",toggleMusic);
+});
+updateMusicButtons();
+/* Browsers need a tap before audio: first interaction starts the theme. */
+document.addEventListener("pointerdown",function(){startMusic();},{once:false});
 
 [0,1].forEach(function(i){
   $("teamName"+i).addEventListener("input",function(){
@@ -1373,6 +1487,7 @@ function startRound(ci,qi){
   state.answerKey=false;
   renderBoard(); renderControlSeg(); renderStatus();
   show("viewBoard");
+  startMusic();
   fitAnswerText();
   restartAnim(document.querySelector(".oval"),"board-enter",950);
   restartAnim(document.querySelector(".question"),"board-enter",650);
@@ -1568,7 +1683,7 @@ function confetti(){
 }
 
 /* ================= Fast Money ================= */
-$("openFastBtn").addEventListener("click",function(){ renderFast(); show("viewFast"); });
+$("openFastBtn").addEventListener("click",function(){ startMusic(); renderFast(); show("viewFast"); });
 $("fastBackBtn").addEventListener("click",function(){ stopTimer(); renderCategories(); show("viewLobby"); });
 $("guideBtn").addEventListener("click",function(){
   var on=$("viewFast").classList.toggle("show-guides");
@@ -1924,7 +2039,7 @@ function syncPayload(){
     });
   });
   return {kind:"state",view:currentView==="viewEditor"?"viewLobby":currentView,
-    teams:state.teams,multiplier:state.multiplier,round:round,
+    teams:state.teams,multiplier:state.multiplier,music:state.music,sound:state.sound,round:round,
     status:$("statusBar")?$("statusBar").textContent:"",
     fm:{player:state.fmPlayer,answers:fmAnswers,shown:fmShown.slice(),time:state.fmTime.slice()}};
 }
@@ -1975,6 +2090,9 @@ function applyDisplayState(d){
   if(!d||d.kind!=="state")return;
   sync.gotState=true;
   state.teams=d.teams; state.multiplier=d.multiplier||1;
+  if(typeof d.music==="boolean"){state.music=d.music;updateMusicButtons();}
+  if(typeof d.sound==="boolean")state.sound=d.sound;
+  if(state.music&&state.sound)startMusic(); else stopMusic();
   state.fmPlayer=d.fm.player; state.fmAnswers=d.fm.answers; fmShown=d.fm.shown; state.fmTime=d.fm.time;
   if(d.round){
     var answers=[]; for(var i=0;i<d.round.total;i++)answers.push(["",0]);
