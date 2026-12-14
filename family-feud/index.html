@@ -679,6 +679,30 @@ body.in-board .scorebar{display:none}
 .answer-key-row.revealed{opacity:.55;cursor:default;background:#0b2c66}
 .answer-key-row.revealed .ak-ans{text-decoration:line-through}
 @media(max-width:600px){.answer-key-list{grid-template-columns:1fr}.answer-key-head{align-items:flex-start;flex-direction:column;gap:2px}}
+/* TV display + presentation */
+.tv-card{margin:16px 0;padding:16px;text-align:left}
+.tv-card h3{margin:0 0 6px}.tv-card p{color:var(--muted);line-height:1.45}
+.tv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.tv-code{font-family:"Bebas Neue",sans-serif;font-size:2rem;letter-spacing:.18em;color:var(--gold)}
+.tv-link{overflow-wrap:anywhere;color:#cfd8ff;font-size:.9rem}
+.tv-status{font-weight:800;color:#7be8ae}
+body.display-mode .host-controls,body.presentation .host-controls,
+body.display-mode .board-top,body.presentation .board-top,
+body.display-mode .host-row,body.presentation .host-row,
+body.display-mode .tv-card,body.presentation .tv-card,
+body.display-mode .fm-qs,body.presentation .fm-qs,
+body.display-mode .fm-tv-controls,body.presentation .fm-tv-controls,
+body.display-mode .timer-card .seg,body.presentation .timer-card .seg,
+body.display-mode .timer-card .hc-row,body.presentation .timer-card .hc-row,
+body.display-mode .timer-card .hc-note,body.presentation .timer-card .hc-note,
+body.display-mode .score-adjust,body.presentation .score-adjust,
+body.display-mode #viewEditor,body.presentation #viewEditor{display:none!important}
+body.display-mode .tile,body.presentation .tile{pointer-events:none}
+#exitPresentation{display:none;position:fixed;right:14px;bottom:14px;z-index:80;opacity:.35}
+#exitPresentation:hover,#exitPresentation:focus{opacity:1}
+body.presentation #exitPresentation{display:block}
+.display-waiting{max-width:760px;margin:8vh auto;text-align:center;padding:28px}
+.display-waiting .tv-code{font-size:3.2rem}
 .pin-overlay{position:fixed;inset:0;z-index:60;background:#020617d9;display:grid;place-items:center;padding:18px}
 .pin-card{width:min(420px,100%);padding:22px;text-align:center}
 .pin-card h3{margin-top:0}
@@ -707,6 +731,14 @@ body.in-board .scorebar{display:none}
 </header>
 
 <main class="wrap">
+  <div id="viewDisplayWaiting" class="hidden">
+    <div class="card display-waiting">
+      <h2>📺 TV DISPLAY</h2>
+      <p>Connected to room</p>
+      <div class="tv-code" id="waitingRoomCode"></div>
+      <p id="waitingText">Waiting for the host to start the game…</p>
+    </div>
+  </div>
 
   <!-- ============ LOBBY ============ -->
   <div id="viewLobby">
@@ -776,6 +808,21 @@ body.in-board .scorebar{display:none}
         <button class="ghost-btn" id="soundBtn" aria-pressed="true">Sound on</button>
         <button class="ghost-btn" id="editQuestionsBtn">✎ Edit Questions</button>
       </div>
+      <div class="card tv-card" id="tvCard">
+        <h3>📺 TV display</h3>
+        <p>Host on this phone, clean board on the TV. Start a room here, then open the display link on the TV browser. The TV only gets revealed answers, never the answer key.</p>
+        <div class="tv-row">
+          <button class="big-btn" id="startTvBtn">Start TV room</button>
+          <button class="ghost-btn" id="joinTvBtn">Join as TV display</button>
+          <button class="ghost-btn" id="presentationBtn">Presentation mode</button>
+        </div>
+        <div class="tv-row hidden" id="tvRoomInfo">
+          <span>Room code</span><span class="tv-code" id="tvRoomCode"></span>
+          <button class="ghost-btn" id="copyTvLinkBtn">Copy display link</button>
+          <span class="tv-status" id="tvStatus"></span>
+        </div>
+        <p class="tv-link hidden" id="tvDisplayLink"></p>
+      </div>
       <div class="cats" id="catGrid"></div>
 
       <div class="card fast-banner">
@@ -841,6 +888,7 @@ body.in-board .scorebar{display:none}
       <div class="hc-row">
         <button class="strike-btn" id="strikeBtn">STRIKE ✕</button>
         <button class="ghost-btn" id="answerKeyBtn" aria-pressed="false" aria-controls="answerKeyPanel">🔑 Host answer key</button>
+        <button class="ghost-btn" id="presentationBtn2">📺 Presentation</button>
         <button class="award-btn hidden" id="revealAllBtn">Reveal the rest</button>
         <button class="big-btn hidden" id="nextRoundBtn">Back to categories</button>
       </div>
@@ -952,6 +1000,7 @@ body.in-board .scorebar{display:none}
     </div>
   </form>
 </div>
+<button class="ghost-btn" id="exitPresentation">Exit presentation</button>
 <div class="confetti hidden" id="confetti" aria-hidden="true"></div>
 
 <script>
@@ -1214,8 +1263,10 @@ function renderScoreboard(){
 }
 
 /* ================= Views ================= */
+var currentView="viewLobby";
 function show(view){
-  ["viewLobby","viewBoard","viewFast","viewEditor"].forEach(function(v){
+  currentView=view;
+  ["viewLobby","viewBoard","viewFast","viewEditor","viewDisplayWaiting"].forEach(function(v){
     $(v).classList.toggle("hidden", v!==view);
   });
   document.body.classList.toggle("in-board",view==="viewBoard");
@@ -1854,11 +1905,154 @@ $("importQuestionsFile").addEventListener("change",function(){
   this.value="";
 });
 
+/* ================= TV display sync ================= */
+var SYNC_URL="wss://gqpglwvsmyevtdnsvtwi.supabase.co/realtime/v1/websocket?apikey=sb_publishable_sT78yM15O2onT6uJ0Ow_TA_hCullxy_&vsn=1.0.0";
+var sync={mode:"host",room:"",ws:null,ref:0,joined:false,timer:null,lastStrikes:0,lastRevealed:0,gotState:false};
+function roomCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+function displayLink(){return location.origin+location.pathname+"?display="+sync.room;}
+function syncPayload(){
+  var r=state.round;
+  var round=null;
+  if(r){
+    round={category:r.category,question:r.question,total:r.answers.length,
+      revealed:Array.from(r.revealed).map(function(idx){return {idx:idx,text:r.answers[idx][0],pts:r.answers[idx][1]};}),
+      strikes:r.strikes,controlling:r.controlling,phase:r.phase,winner:r.winner,finalPot:r.finalPot};
+  }
+  var fmAnswers=state.fmAnswers.map(function(player,p){
+    return player.map(function(a,qi){
+      return {text:fmShown[p]>qi*2?a.text:"",pts:fmShown[p]>qi*2+1?a.pts:""};
+    });
+  });
+  return {kind:"state",view:currentView==="viewEditor"?"viewLobby":currentView,
+    teams:state.teams,multiplier:state.multiplier,round:round,
+    status:$("statusBar")?$("statusBar").textContent:"",
+    fm:{player:state.fmPlayer,answers:fmAnswers,shown:fmShown.slice(),time:state.fmTime.slice()}};
+}
+function syncSend(event,payload){
+  if(!sync.ws||sync.ws.readyState!==1||!sync.joined)return;
+  sync.ws.send(JSON.stringify({topic:"realtime:family-feud-"+sync.room,event:"broadcast",
+    payload:{type:"broadcast",event:event,payload:payload},ref:String(++sync.ref)}));
+}
+function broadcastState(){ if(sync.mode==="host") syncSend("state",syncPayload()); }
+var syncDebounce=null;
+function scheduleSync(){
+  if(sync.mode!=="host"||!sync.room)return;
+  clearTimeout(syncDebounce); syncDebounce=setTimeout(broadcastState,120);
+}
+function connectSync(){
+  if(!sync.room)return;
+  if(sync.ws){try{sync.ws.close();}catch(e){}}
+  sync.joined=false;
+  var ws=new WebSocket(SYNC_URL); sync.ws=ws;
+  ws.onopen=function(){
+    ws.send(JSON.stringify({topic:"realtime:family-feud-"+sync.room,event:"phx_join",
+      payload:{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[]}},ref:"join"}));
+  };
+  ws.onmessage=function(ev){
+    var m; try{m=JSON.parse(ev.data);}catch(e){return;}
+    if(m.event==="phx_reply"&&m.ref==="join"){
+      sync.joined=m.payload&&m.payload.status==="ok";
+      if(sync.joined){
+        if(sync.mode==="host"){ $("tvStatus").textContent="Room live. Open the display link on the TV."; broadcastState(); }
+        else syncSend("hello",{kind:"hello"});
+      }
+      return;
+    }
+    if(m.event!=="broadcast"||!m.payload)return;
+    var data=m.payload.payload;
+    if(sync.mode==="host"&&m.payload.event==="hello"){ broadcastState(); }
+    if(sync.mode==="display"&&m.payload.event==="state"){ applyDisplayState(data); }
+  };
+  ws.onerror=function(){ sync.lastError="websocket error"; };
+  ws.onclose=function(ev){ sync.joined=false; sync.lastError="closed "+ev.code+" "+(ev.reason||"");
+    if(sync.mode==="host")$("tvStatus").textContent="Reconnecting… ("+sync.lastError+")";
+    setTimeout(function(){ if(sync.room&&sync.ws===ws)connectSync(); },2500); };
+  setInterval(function(){
+    if(ws.readyState===1)ws.send(JSON.stringify({topic:"phoenix",event:"heartbeat",payload:{},ref:String(++sync.ref)}));
+  },25000);
+}
+function applyDisplayState(d){
+  if(!d||d.kind!=="state")return;
+  sync.gotState=true;
+  state.teams=d.teams; state.multiplier=d.multiplier||1;
+  state.fmPlayer=d.fm.player; state.fmAnswers=d.fm.answers; fmShown=d.fm.shown; state.fmTime=d.fm.time;
+  if(d.round){
+    var answers=[]; for(var i=0;i<d.round.total;i++)answers.push(["",0]);
+    var revealed=new Set();
+    d.round.revealed.forEach(function(a){answers[a.idx]=[a.text,a.pts];revealed.add(a.idx);});
+    state.round={catIdx:0,qIdx:0,category:d.round.category,question:d.round.question,answers:answers,
+      revealed:revealed,strikes:d.round.strikes,controlling:d.round.controlling,phase:d.round.phase,
+      finalPot:d.round.finalPot,winner:d.round.winner};
+    $("boardCatLabel").textContent=d.round.category;
+    $("questionText").textContent=d.round.question;
+    $("questionSub").textContent="Top "+d.round.total+" answers on the board.";
+    if(d.round.strikes>sync.lastStrikes)flashX(d.round.strikes);
+    if(revealed.size>sync.lastRevealed)ding();
+    sync.lastStrikes=d.round.strikes; sync.lastRevealed=revealed.size;
+  } else { state.round=null; sync.lastStrikes=0; sync.lastRevealed=0; }
+  $("fmQuestions").innerHTML="";
+  show(d.view||"viewLobby");
+  if(d.view==="viewBoard"&&state.round){renderBoard();renderStatus();$("statusBar").textContent=d.status||$("statusBar").textContent;}
+  if(d.view==="viewFast"){renderFmTv();renderTimer();}
+  renderScoreboard();
+}
+function startTvRoom(){
+  sync.mode="host";
+  sync.room=roomCode();
+  try{localStorage.setItem("ff-tv-room",sync.room);}catch(e){}
+  $("tvRoomInfo").classList.remove("hidden");
+  $("tvRoomCode").textContent=sync.room;
+  var link=displayLink();
+  $("tvDisplayLink").textContent=link; $("tvDisplayLink").classList.remove("hidden");
+  $("tvStatus").textContent="Connecting…";
+  connectSync();
+  clearInterval(sync.timer); sync.timer=setInterval(broadcastState,3000);
+}
+$("startTvBtn").addEventListener("click",startTvRoom);
+$("copyTvLinkBtn").addEventListener("click",function(){
+  var link=displayLink();
+  if(navigator.clipboard)navigator.clipboard.writeText(link);
+  $("tvStatus").textContent="Display link copied.";
+});
+$("joinTvBtn").addEventListener("click",function(){
+  var code=prompt("Enter the TV room code from the host phone:");
+  if(code)location.search="?display="+encodeURIComponent(code.trim().toUpperCase());
+});
+function setPresentation(on){
+  document.body.classList.toggle("presentation",on);
+  if(on){state.answerKey=false;renderAnswerKey();}
+}
+$("presentationBtn").addEventListener("click",function(){setPresentation(true);});
+$("presentationBtn2").addEventListener("click",function(){setPresentation(true);});
+$("exitPresentation").addEventListener("click",function(){setPresentation(false);});
+/* Broadcast after host changes: wrap the main renderers */
+["renderBoard","renderStatus","renderScoreboard","renderFmTv","renderTimer","renderCategories"].forEach(function(name){
+  var orig=window[name];
+  if(typeof orig==="function"){window[name]=function(){var out=orig.apply(this,arguments);scheduleSync();return out;};}
+});
+var _show=show; show=function(v){_show(v);scheduleSync();};
+
 /* ================= Init ================= */
 buildBulbs();
 renderCategories();
 renderScoreboard();
 setMultiplier(1);
+(function(){
+  var params=new URLSearchParams(location.search);
+  var display=(params.get("display")||"").trim().toUpperCase();
+  if(display){
+    sync.mode="display"; sync.room=display; state.peek=false; state.answerKey=false;
+    document.body.classList.add("display-mode");
+    $("waitingRoomCode").textContent=display;
+    $("fmQuestions").innerHTML="";
+    show("viewDisplayWaiting");
+    connectSync();
+    setInterval(function(){ if(!sync.gotState)syncSend("hello",{kind:"hello"}); },4000);
+  } else {
+    var saved=""; try{saved=localStorage.getItem("ff-tv-room")||"";}catch(e){}
+    if(saved){ sync.room=saved; }
+  }
+})();
 </script>
 </body>
 </html>
