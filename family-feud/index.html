@@ -646,6 +646,30 @@ body.in-board .scorebar{display:none}
 
 
 @media(min-width:851px){.board-stage{max-width:min(1240px,max(780px,calc((100dvh - 390px)*2.15)));container-type:inline-size}.tile,.tile.revealed,.tile.blank{height:clamp(35px,4.7cqw,64px)}.tile .ans{font-size:clamp(.85rem,1.75cqw,1.55rem)}.tile .pts{font-size:clamp(1.2rem,2.6cqw,2.1rem)}.board-pot b{font-size:clamp(1.8rem,4.2cqw,3.6rem)}.x-flash .big-x{width:clamp(75px,21cqw,270px);font-size:clamp(64px,18cqw,236px)}}
+
+/* Question editor */
+.editor-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.editor-note{color:var(--muted);line-height:1.45}
+.editor-cat{margin:14px 0;padding:16px;text-align:left}
+.editor-cat-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.editor-cat-head h3{margin:0}
+.editor-q{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid #ffffff22}
+.editor-q-text{min-width:0;overflow-wrap:anywhere}
+.editor-q-actions{display:flex;gap:7px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+.editor-form{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#07112699}
+.editor-form label{display:block;font-weight:800;margin:10px 0 5px;color:var(--gold)}
+.editor-form textarea,.editor-form input{width:100%;box-sizing:border-box;background:#0b1b3d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+.editor-answer{display:grid;grid-template-columns:minmax(0,1fr) 82px auto;gap:8px;margin:8px 0;align-items:center}
+.editor-total{font-weight:800;margin:12px 0}
+.editor-total.warn{color:#ffb3b3}
+.editor-msg{min-height:1.4em;font-weight:700;color:var(--gold)}
+@media(max-width:600px){.editor-q{align-items:flex-start;flex-direction:column}.editor-q-actions{justify-content:flex-start}.editor-answer{grid-template-columns:minmax(0,1fr) 70px auto}.editor-cat{padding:12px}}
+
+.pin-overlay{position:fixed;inset:0;z-index:60;background:#020617d9;display:grid;place-items:center;padding:18px}
+.pin-card{width:min(420px,100%);padding:22px;text-align:center}
+.pin-card h3{margin-top:0}
+.pin-card input{width:100%;box-sizing:border-box;text-align:center;font-size:1.6rem;letter-spacing:.35em;background:#0b1b3d;color:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.pin-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 </style>
 </head>
 <body>
@@ -736,6 +760,7 @@ body.in-board .scorebar{display:none}
         </div>
         <button class="ghost-btn" id="peekBtn" aria-pressed="false">Host peek at questions</button>
         <button class="ghost-btn" id="soundBtn" aria-pressed="true">Sound on</button>
+        <button class="ghost-btn" id="editQuestionsBtn">✎ Edit Questions</button>
       </div>
       <div class="cats" id="catGrid"></div>
 
@@ -862,9 +887,52 @@ body.in-board .scorebar{display:none}
     <div class="card fm-verdict hidden" id="fmVerdict" aria-live="polite"></div>
   </div>
 
+
+  <!-- ============ QUESTION EDITOR ============ -->
+  <div id="viewEditor" class="hidden">
+    <div class="board-top">
+      <button class="ghost-btn" id="editorBackBtn">← Categories</button>
+      <div class="cat-label">Question Editor</div>
+    </div>
+    <section>
+      <h2>Edit Questions</h2>
+      <p class="lede">Add your own questions to any category and set the answers and points. Changes save on this device and show up in the category picker right away.</p>
+      <div class="editor-tools">
+        <button class="ghost-btn" id="exportQuestionsBtn">Export JSON</button>
+        <label class="ghost-btn" for="importQuestionsFile" style="cursor:pointer">Import JSON</label>
+        <input class="hidden" type="file" id="importQuestionsFile" accept="application/json,.json">
+        <button class="danger-btn" id="resetQuestionsBtn">Reset to original</button>
+        <button class="ghost-btn" id="lockEditorBtn">🔒 Lock editor</button>
+      </div>
+      <p class="editor-msg" id="editorMsg" aria-live="polite"></p>
+      <div id="editorCats"></div>
+      <div class="card editor-cat">
+        <div class="editor-cat-head"><h3>Fast Money</h3></div>
+        <p class="editor-note">Edit the five Fast Money questions and the host scoring guide.</p>
+        <div id="editorFast"></div>
+      </div>
+    </section>
+  </div>
 </main>
 
 
+
+<div class="pin-overlay hidden" id="pinOverlay" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <form class="card pin-card" id="pinForm">
+    <h3 id="pinTitle">Host PIN</h3>
+    <p class="editor-note" id="pinText">Enter the host PIN to edit questions.</p>
+    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Host PIN">
+    <input type="password" id="pinConfirm" class="hidden" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Confirm host PIN" placeholder="Confirm PIN" style="margin-top:10px">
+    <p class="editor-msg" id="pinMsg" aria-live="polite"></p>
+    <div class="pin-actions">
+      <button type="submit" class="big-btn" id="pinSubmit">Unlock</button>
+      <button type="button" class="ghost-btn" id="pinCancel">Cancel</button>
+    </div>
+    <div class="pin-actions">
+      <button type="button" class="ghost-btn" id="pinForgot">Forgot PIN? Reset local editor</button>
+    </div>
+  </form>
+</div>
 <div class="confetti hidden" id="confetti" aria-hidden="true"></div>
 
 <script>
@@ -1127,7 +1195,7 @@ function renderScoreboard(){
 
 /* ================= Views ================= */
 function show(view){
-  ["viewLobby","viewBoard","viewFast"].forEach(function(v){
+  ["viewLobby","viewBoard","viewFast","viewEditor"].forEach(function(v){
     $(v).classList.toggle("hidden", v!==view);
   });
   document.body.classList.toggle("in-board",view==="viewBoard");
@@ -1140,14 +1208,14 @@ function renderCategories(){
   var grid=$("catGrid"); grid.innerHTML="";
   CATEGORIES.forEach(function(cat,ci){
     var card=document.createElement("div"); card.className="card cat";
-    var html='<div class="cat-num">CATEGORY '+(ci+1)+'</div><h3>'+cat.name+'</h3>';
+    var html='<div class="cat-num">CATEGORY '+(ci+1)+'</div><h3>'+esc(cat.name)+'</h3>';
     card.innerHTML=html;
     cat.questions.forEach(function(q,qi){
       var key=ci+"-"+qi, done=!!state.played[key];
       var btn=document.createElement("button");
       btn.className="q-btn"+(done?" played":"");
       btn.innerHTML='<span>Question '+(qi+1)+(done?' · played':'')+
-        (state.peek?'<span class="qtext">'+q.q+'</span>':'')+
+        (state.peek?'<span class="qtext">'+esc(q.q)+'</span>':'')+
         '</span><span class="go">'+(done?"✓ PLAY AGAIN":"PLAY →")+'</span>';
       btn.addEventListener("click",function(){ startRound(ci,qi); });
       card.appendChild(btn);
@@ -1157,7 +1225,7 @@ function renderCategories(){
   var n=Object.keys(state.played).length;
   $("playedNote").textContent = n===0
     ? "No rounds played yet. Somebody pick a category and start talking trash."
-    : n+" of 12 rounds played. "+(state.teams[0].score===state.teams[1].score
+    : n+" of "+CATEGORIES.reduce(function(t,c){return t+c.questions.length;},0)+" rounds played. " +(state.teams[0].score===state.teams[1].score
         ? "All tied up, the tension is real."
         : teamName(state.teams[0].score>state.teams[1].score?0:1)+" is in the lead.");
 }
@@ -1248,7 +1316,7 @@ function renderBoard(){
     if(boardEntering) btn.style.setProperty("--d", idx*55);
     btn.disabled=rev || r.phase==="done";
     btn.setAttribute("aria-label", rev ? ("Answer "+(idx+1)+": "+a[0]+", "+a[1]+" points") : ("Hidden answer "+(idx+1)+", tap to reveal"));
-    btn.innerHTML='<span class="rank">'+(idx+1)+'</span><span class="ans">'+a[0]+'</span><span class="pts">'+a[1]+'</span>';
+    btn.innerHTML='<span class="rank">'+(idx+1)+'</span><span class="ans">'+esc(a[0])+'</span><span class="pts">'+a[1]+'</span>';
     btn.addEventListener("click",function(){ revealAnswer(idx,btn); });
     board.appendChild(btn);
   });
@@ -1532,6 +1600,210 @@ $("timerResetBtn").addEventListener("click",function(){
   stopTimer();
   state.fmTime[state.fmPlayer]=state.fmPlayer===0?20:25;
   renderTimer();
+});
+
+/* ================= Question editor ================= */
+var ORIGINAL_QUESTIONS=JSON.parse(JSON.stringify({categories:CATEGORIES,fastMoney:FAST_MONEY}));
+var QUESTIONS_KEY="familyFeudQuestionsV1";
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function validQuestionData(d){
+  return d && Array.isArray(d.categories) && d.categories.length>0 && d.categories.every(function(c){
+    return c && typeof c.name==="string" && Array.isArray(c.questions) && c.questions.every(function(q){
+      return q && typeof q.q==="string" && Array.isArray(q.answers) && q.answers.length>=2 && q.answers.every(function(a){
+        return Array.isArray(a) && typeof a[0]==="string" && isFinite(Number(a[1]));
+      });
+    });
+  }) && Array.isArray(d.fastMoney);
+}
+function applyQuestionData(d){
+  CATEGORIES=JSON.parse(JSON.stringify(d.categories));
+  if(Array.isArray(d.fastMoney)&&d.fastMoney.length) FAST_MONEY=JSON.parse(JSON.stringify(d.fastMoney));
+}
+try{
+  var savedQuestions=JSON.parse(localStorage.getItem(QUESTIONS_KEY)||"null");
+  if(validQuestionData(savedQuestions)) applyQuestionData(savedQuestions);
+}catch(e){}
+function saveQuestions(msg){
+  try{localStorage.setItem(QUESTIONS_KEY,JSON.stringify({categories:CATEGORIES,fastMoney:FAST_MONEY}));}catch(e){}
+  state.played={};
+  renderCategories(); renderFast(); renderEditor();
+  if(msg) $("editorMsg").textContent=msg;
+}
+var editing=null;
+function answerRow(a){
+  var row=document.createElement("div"); row.className="editor-answer";
+  row.innerHTML='<input type="text" class="ed-answer" placeholder="Answer" value="'+esc(a?a[0]:"")+'">'+
+    '<input type="number" class="ed-points" min="0" max="100" inputmode="numeric" placeholder="Pts" value="'+(a?Number(a[1]):"")+'">'+
+    '<button type="button" class="ghost-btn ed-remove" aria-label="Remove answer">✕</button>';
+  row.querySelector(".ed-remove").addEventListener("click",function(){row.remove();updateEditorTotal();});
+  row.querySelector(".ed-points").addEventListener("input",updateEditorTotal);
+  return row;
+}
+function updateEditorTotal(){
+  var el=$("editorTotal"); if(!el)return;
+  var total=0;
+  document.querySelectorAll("#editorAnswers .ed-points").forEach(function(i){total+=Number(i.value)||0;});
+  el.textContent="Points total: "+total+(total===100?" ✓":"  (survey boards usually add to 100, you can still save)");
+  el.classList.toggle("warn",total!==100);
+}
+function openQuestionForm(ci,qi){
+  editing={ci:ci,qi:qi}; renderEditor();
+  var f=$("editorForm"); if(f){f.scrollIntoView({behavior:"smooth",block:"center"}); var t=$("editorQuestionText"); if(t)t.focus();}
+}
+function renderEditor(){
+  var wrap=$("editorCats"); if(!wrap)return; wrap.innerHTML="";
+  CATEGORIES.forEach(function(cat,ci){
+    var card=document.createElement("div"); card.className="card editor-cat";
+    var head=document.createElement("div"); head.className="editor-cat-head";
+    head.innerHTML="<h3>"+esc(cat.name)+"</h3>";
+    var add=document.createElement("button"); add.className="big-btn"; add.textContent="+ Add question";
+    add.addEventListener("click",function(){openQuestionForm(ci,-1);});
+    head.appendChild(add); card.appendChild(head);
+    cat.questions.forEach(function(q,qi){
+      var row=document.createElement("div"); row.className="editor-q";
+      var total=q.answers.reduce(function(t,a){return t+(Number(a[1])||0);},0);
+      row.innerHTML='<div class="editor-q-text"><b>Question '+(qi+1)+':</b> '+esc(q.q)+'<br><span class="editor-note">'+q.answers.length+' answers · '+total+' points</span></div>';
+      var actions=document.createElement("div"); actions.className="editor-q-actions";
+      var edit=document.createElement("button"); edit.className="ghost-btn"; edit.textContent="Edit";
+      edit.addEventListener("click",function(){openQuestionForm(ci,qi);});
+      var del=document.createElement("button"); del.className="danger-btn"; del.textContent="Delete";
+      del.addEventListener("click",function(){
+        if(!confirm("Delete this question from "+cat.name+"?"))return;
+        CATEGORIES[ci].questions.splice(qi,1); editing=null;
+        saveQuestions("Question deleted.");
+      });
+      actions.append(edit,del); row.appendChild(actions); card.appendChild(row);
+    });
+    if(editing && editing.ci===ci){
+      var isNew=editing.qi<0;
+      var q=isNew?{q:"",answers:[["",30],["",25],["",20],["",15],["",10]]}:cat.questions[editing.qi];
+      var form=document.createElement("form"); form.className="editor-form"; form.id="editorForm";
+      form.innerHTML='<h3>'+(isNew?"Add question to ":"Edit question in ")+esc(cat.name)+'</h3>'+
+        '<label for="editorQuestionText">Question</label>'+
+        '<textarea id="editorQuestionText" rows="2" placeholder="Name something...">'+esc(q.q)+'</textarea>'+
+        '<label>Answers and points</label><div id="editorAnswers"></div>'+
+        '<button type="button" class="ghost-btn" id="editorAddAnswer">+ Add answer</button>'+
+        '<div class="editor-total" id="editorTotal"></div>'+
+        '<div class="editor-tools"><button type="submit" class="big-btn">Save question</button>'+
+        '<button type="button" class="ghost-btn" id="editorCancel">Cancel</button></div>';
+      var answersWrap=form.querySelector("#editorAnswers");
+      q.answers.forEach(function(a){answersWrap.appendChild(answerRow(a));});
+      form.querySelector("#editorAddAnswer").addEventListener("click",function(){
+        if(answersWrap.children.length>=8){$("editorMsg").textContent="The board holds up to 8 answers.";return;}
+        answersWrap.appendChild(answerRow(null)); updateEditorTotal();
+      });
+      form.querySelector("#editorCancel").addEventListener("click",function(){editing=null;renderEditor();});
+      form.addEventListener("submit",function(ev){
+        ev.preventDefault();
+        var text=$("editorQuestionText").value.trim();
+        var answers=[];
+        answersWrap.querySelectorAll(".editor-answer").forEach(function(row){
+          var a=row.querySelector(".ed-answer").value.trim();
+          var pts=Math.max(0,Math.min(100,Math.round(Number(row.querySelector(".ed-points").value)||0)));
+          if(a)answers.push([a,pts]);
+        });
+        if(!text){$("editorMsg").textContent="Write the question first.";return;}
+        if(answers.length<2){$("editorMsg").textContent="Add at least 2 answers.";return;}
+        answers.sort(function(a,b){return b[1]-a[1];});
+        if(isNew)CATEGORIES[ci].questions.push({q:text,answers:answers});
+        else CATEGORIES[ci].questions[editing.qi]={q:text,answers:answers};
+        editing=null;
+        saveQuestions("Saved. It is in the "+cat.name+" picker now.");
+      });
+      card.appendChild(form);
+    }
+    wrap.appendChild(card);
+  });
+  updateEditorTotal();
+  var fw=$("editorFast"); fw.innerHTML="";
+  FAST_MONEY.forEach(function(item,qi){
+    var box=document.createElement("div"); box.className="editor-form";
+    box.innerHTML='<label>Fast Money question '+(qi+1)+'</label>'+
+      '<textarea rows="2" class="fm-ed-q">'+esc(item.q)+'</textarea>'+
+      '<label>Host scoring guide</label>'+
+      '<textarea rows="2" class="fm-ed-guide">'+esc(item.guide.replace(/<[^>]+>/g,""))+'</textarea>'+
+      '<div class="editor-tools"><button type="button" class="ghost-btn">Save Fast Money '+(qi+1)+'</button></div>';
+    box.querySelector("button").addEventListener("click",function(){
+      FAST_MONEY[qi]={q:box.querySelector(".fm-ed-q").value.trim()||item.q,
+        guide:esc(box.querySelector(".fm-ed-guide").value.trim())};
+      saveQuestions("Fast Money question "+(qi+1)+" saved.");
+    });
+    fw.appendChild(box);
+  });
+}
+
+/* Host PIN gate: local only, keeps players out of the editor */
+var PIN_KEY="familyFeudHostPinV1";
+function pinHash(pin){
+  var h=5381; for(var i=0;i<pin.length;i++){h=((h<<5)+h+pin.charCodeAt(i))>>>0;}
+  return "h"+h.toString(36)+":"+pin.length;
+}
+function editorUnlocked(){try{return sessionStorage.getItem("familyFeudEditorUnlocked")==="1";}catch(e){return false;}}
+function setUnlocked(v){try{v?sessionStorage.setItem("familyFeudEditorUnlocked","1"):sessionStorage.removeItem("familyFeudEditorUnlocked");}catch(e){}}
+function openEditor(){
+  editing=null;$("editorMsg").textContent="";renderEditor();show("viewEditor");
+}
+function askPin(){
+  var hasPin=false; try{hasPin=!!localStorage.getItem(PIN_KEY);}catch(e){}
+  $("pinTitle").textContent=hasPin?"Host PIN":"Set your host PIN";
+  $("pinText").textContent=hasPin?"Enter the host PIN to edit questions. Players stay out.":"First time here. Pick a 4 to 8 digit host PIN so players cannot edit questions.";
+  $("pinConfirm").classList.toggle("hidden",hasPin);
+  $("pinSubmit").textContent=hasPin?"Unlock":"Set PIN and open editor";
+  $("pinMsg").textContent=""; $("pinInput").value=""; $("pinConfirm").value="";
+  $("pinOverlay").classList.remove("hidden");
+  setTimeout(function(){$("pinInput").focus();},50);
+}
+$("pinCancel").addEventListener("click",function(){$("pinOverlay").classList.add("hidden");});
+$("pinForgot").addEventListener("click",function(){
+  if(!confirm("Forgot PIN reset clears the PIN and your custom questions on this device, back to original questions. Continue?"))return;
+  try{localStorage.removeItem(PIN_KEY);localStorage.removeItem(QUESTIONS_KEY);}catch(e){}
+  setUnlocked(false); applyQuestionData(ORIGINAL_QUESTIONS); editing=null;
+  state.played={}; renderCategories(); renderFast();
+  $("pinOverlay").classList.add("hidden");
+  askPin();
+});
+$("pinForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var pin=$("pinInput").value.trim();
+  if(!/^\d{4,8}$/.test(pin)){$("pinMsg").textContent="PIN must be 4 to 8 digits.";return;}
+  var stored=null; try{stored=localStorage.getItem(PIN_KEY);}catch(e){}
+  if(!stored){
+    if(pin!==$("pinConfirm").value.trim()){$("pinMsg").textContent="PINs do not match.";return;}
+    try{localStorage.setItem(PIN_KEY,pinHash(pin));}catch(e){}
+  }else if(pinHash(pin)!==stored){
+    $("pinMsg").textContent="Wrong PIN."; $("pinInput").value=""; return;
+  }
+  setUnlocked(true);
+  $("pinOverlay").classList.add("hidden");
+  openEditor();
+});
+$("lockEditorBtn").addEventListener("click",function(){
+  setUnlocked(false); editing=null; renderCategories(); show("viewLobby");
+});
+$("editQuestionsBtn").addEventListener("click",function(){editorUnlocked()?openEditor():askPin();});
+$("editorBackBtn").addEventListener("click",function(){renderCategories();show("viewLobby");});
+$("resetQuestionsBtn").addEventListener("click",function(){
+  if(!confirm("Reset all questions back to the original set? Your added questions on this device will be removed."))return;
+  try{localStorage.removeItem(QUESTIONS_KEY);}catch(e){}
+  applyQuestionData(ORIGINAL_QUESTIONS); editing=null;
+  state.played={}; renderCategories(); renderFast(); renderEditor();
+  $("editorMsg").textContent="Back to the original questions.";
+});
+$("exportQuestionsBtn").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify({categories:CATEGORIES,fastMoney:FAST_MONEY},null,2)],{type:"application/json"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="family-feud-questions.json"; a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+});
+$("importQuestionsFile").addEventListener("change",function(){
+  var file=this.files&&this.files[0]; if(!file)return;
+  file.text().then(function(text){
+    var data=JSON.parse(text);
+    if(!validQuestionData(data))throw new Error("bad format");
+    applyQuestionData(data); editing=null;
+    saveQuestions("Imported. Your questions are loaded.");
+  }).catch(function(){$("editorMsg").textContent="That file is not a valid questions export.";});
+  this.value="";
 });
 
 /* ================= Init ================= */
