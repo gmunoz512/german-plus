@@ -665,6 +665,20 @@ body.in-board .scorebar{display:none}
 .editor-msg{min-height:1.4em;font-weight:700;color:var(--gold)}
 @media(max-width:600px){.editor-q{align-items:flex-start;flex-direction:column}.editor-q-actions{justify-content:flex-start}.editor-answer{grid-template-columns:minmax(0,1fr) 70px auto}.editor-cat{padding:12px}}
 
+/* Host answer key */
+.answer-key{margin-top:10px;border:1px solid #94754e;border-radius:8px;background:#071126;padding:10px;text-align:left}
+.answer-key-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}
+.answer-key-head b{color:var(--gold);letter-spacing:.08em;text-transform:uppercase;font-size:.78rem}
+.answer-key-head span{color:var(--muted);font-size:.8rem}
+.answer-key-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.answer-key-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:linear-gradient(180deg,#1c2f8f,#101c66);color:#fff;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.answer-key-row:hover:not(:disabled){filter:brightness(1.25)}
+.answer-key-row .ak-rank{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#231a00;font-weight:900}
+.answer-key-row .ak-ans{overflow-wrap:anywhere}
+.answer-key-row .ak-pts{color:var(--gold);font-weight:900;white-space:nowrap}
+.answer-key-row.revealed{opacity:.55;cursor:default;background:#0b2c66}
+.answer-key-row.revealed .ak-ans{text-decoration:line-through}
+@media(max-width:600px){.answer-key-list{grid-template-columns:1fr}.answer-key-head{align-items:flex-start;flex-direction:column;gap:2px}}
 .pin-overlay{position:fixed;inset:0;z-index:60;background:#020617d9;display:grid;place-items:center;padding:18px}
 .pin-card{width:min(420px,100%);padding:22px;text-align:center}
 .pin-card h3{margin-top:0}
@@ -826,6 +840,7 @@ body.in-board .scorebar{display:none}
     <div class="host-controls">
       <div class="hc-row">
         <button class="strike-btn" id="strikeBtn">STRIKE ✕</button>
+        <button class="ghost-btn" id="answerKeyBtn" aria-pressed="false" aria-controls="answerKeyPanel">🔑 Host answer key</button>
         <button class="award-btn hidden" id="revealAllBtn">Reveal the rest</button>
         <button class="big-btn hidden" id="nextRoundBtn">Back to categories</button>
       </div>
@@ -835,6 +850,10 @@ body.in-board .scorebar{display:none}
           <button data-team="0"></button>
           <button data-team="1"></button>
         </div>
+      </div>
+      <div class="answer-key hidden" id="answerKeyPanel" aria-label="Host answer key">
+        <div class="answer-key-head"><b>Host answer key</b><span>Tap a row to reveal that answer on the board.</span></div>
+        <div class="answer-key-list" id="answerKeyList"></div>
       </div>
       <p class="hc-note" id="hostNote">Host: tap an answer when a player gets it. Wrong guess, hit Strike.</p>
       <details class="host-fix">
@@ -1070,6 +1089,7 @@ var state = {
   multiplier:1,
   sound:true,
   peek:false,
+  answerKey:false,
   played:{},               /* "catIdx-qIdx" -> true */
   round:null,              /* current round object */
   fmPlayer:0,
@@ -1236,7 +1256,7 @@ function setMultiplier(m){
     b.classList.toggle("on", parseInt(b.dataset.mult,10)===m);
   });
   renderScoreboard();
-  if(state.round && !$("viewBoard").classList.contains("hidden")) renderStatus();
+  if(state.round && !$("viewBoard").classList.contains("hidden")){ renderStatus(); renderAnswerKey(); }
 }
 document.querySelectorAll("#multSeg button, #boardMultSeg button").forEach(function(b){
   b.addEventListener("click",function(){ setMultiplier(parseInt(b.dataset.mult,10)); });
@@ -1299,6 +1319,7 @@ function startRound(ci,qi){
   $("questionText").textContent=q.q;
   $("questionSub").textContent="Top "+q.answers.length+" answers on the board. Face-off first, captains up.";
   boardEntering=true;
+  state.answerKey=false;
   renderBoard(); renderControlSeg(); renderStatus();
   show("viewBoard");
   fitAnswerText();
@@ -1307,6 +1328,32 @@ function startRound(ci,qi){
 }
 
 var boardEntering=false;
+function renderAnswerKey(){
+  var r=state.round, panel=$("answerKeyPanel"), list=$("answerKeyList"), btn=$("answerKeyBtn");
+  if(!panel || !list || !btn) return;
+  panel.classList.toggle("hidden", !state.answerKey || !r);
+  btn.classList.toggle("on", !!state.answerKey);
+  btn.setAttribute("aria-pressed", !!state.answerKey);
+  btn.textContent=state.answerKey ? "🔑 Hide answer key" : "🔑 Host answer key";
+  list.innerHTML="";
+  if(!r) return;
+  r.answers.forEach(function(a,idx){
+    var rev=r.revealed.has(idx);
+    var row=document.createElement("button");
+    row.type="button";
+    row.className="answer-key-row"+(rev?" revealed":"");
+    row.disabled=rev || r.phase==="done";
+    var pts=state.multiplier>1 ? (a[1]+" × "+state.multiplier+" = "+(a[1]*state.multiplier)) : a[1];
+    row.setAttribute("aria-label", rev ? ("Answer "+(idx+1)+" revealed: "+a[0]+", "+a[1]+" points") : ("Reveal answer "+(idx+1)+": "+a[0]+", "+a[1]+" points"));
+    row.innerHTML='<span class="ak-rank">'+(idx+1)+'</span><span class="ak-ans">'+esc(a[0])+(rev?' ✓':'')+'</span><span class="ak-pts">'+pts+' pts</span>';
+    row.addEventListener("click",function(){ revealAnswer(idx); });
+    list.appendChild(row);
+  });
+}
+$("answerKeyBtn").addEventListener("click",function(){
+  state.answerKey=!state.answerKey;
+  renderAnswerKey();
+});
 function renderBoard(){
   var r=state.round, board=$("answerBoard"); board.innerHTML="";
   r.answers.forEach(function(a,idx){
@@ -1332,6 +1379,7 @@ function renderBoard(){
   $("awardBtn0").textContent="Award pot to "+teamName(0);
   $("awardBtn1").textContent="Award pot to "+teamName(1);
   renderScoreboard();
+  renderAnswerKey();
   fitAnswerText();
 }
 
