@@ -811,7 +811,7 @@ body.presentation #exitPresentation{display:block}
       </div>
       <div class="card tv-card" id="tvCard">
         <h3>📺 TV display</h3>
-        <p>Host on this phone, clean board on the TV. Start a room here, then open the display link on the TV browser. The TV only gets revealed answers, never the answer key.</p>
+        <p>Host on this phone, clean board on the TV. Start a room here, then on the TV browser go to germanplusai.com/tv and type the room code. The TV only gets revealed answers, never the answer key.</p>
         <div class="tv-row">
           <button class="big-btn" id="startTvBtn">Start TV room</button>
           <button class="ghost-btn" id="joinTvBtn">Join as TV display</button>
@@ -2024,7 +2024,7 @@ $("importQuestionsFile").addEventListener("change",function(){
 var SYNC_URL="wss://gqpglwvsmyevtdnsvtwi.supabase.co/realtime/v1/websocket?apikey=sb_publishable_sT78yM15O2onT6uJ0Ow_TA_hCullxy_&vsn=1.0.0";
 var sync={mode:"host",room:"",ws:null,ref:0,joined:false,timer:null,lastStrikes:0,lastRevealed:0,gotState:false};
 function roomCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
-function displayLink(){return location.origin+location.pathname+"?display="+sync.room;}
+function displayLink(){return location.origin+"/tv?"+sync.room;}
 function syncPayload(){
   var r=state.round;
   var round=null;
@@ -2068,7 +2068,7 @@ function connectSync(){
     if(m.event==="phx_reply"&&m.ref==="join"){
       sync.joined=m.payload&&m.payload.status==="ok";
       if(sync.joined){
-        if(sync.mode==="host"){ $("tvStatus").textContent="Room live. Open the display link on the TV."; broadcastState(); }
+        if(sync.mode==="host"){ $("tvStatus").textContent="Room live. On the TV, go to germanplusai.com/tv and enter the code."; broadcastState(); }
         else syncSend("hello",{kind:"hello"});
       }
       return;

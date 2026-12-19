@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Feud TV</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0%,#1e50ac 0%,#10348b 45%,#071126 100%);color:#fff;font-family:Barlow,Arial,Helvetica,sans-serif;text-align:center}
+  main{width:min(640px,100%)}
+  .lights{display:flex;justify-content:center;gap:14px;margin-bottom:22px}
+  .lights i{width:16px;height:16px;border-radius:50%;background:#ffbd55;box-shadow:0 0 18px #ffbd55}
+  h1{margin:0;font-size:clamp(2.6rem,8vw,4.8rem);letter-spacing:.02em;text-transform:uppercase;line-height:1}
+  h1 span{color:#ffbd55}
+  p{margin:18px 0 28px;font-size:clamp(1.1rem,3vw,1.5rem);color:#cfd8ff}
+  form{display:grid;gap:16px}
+  input{width:100%;padding:22px;border:3px solid #ffbd55;border-radius:14px;background:#0b1b3d;color:#fff;font-size:clamp(2rem,7vw,3.4rem);font-weight:800;letter-spacing:.35em;text-align:center;text-transform:uppercase;outline:none}
+  input:focus{box-shadow:0 0 0 5px #ffbd5566}
+  button{padding:20px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffd98a,#f5bc68 55%,#c97e2c);color:#231a00;font-size:clamp(1.3rem,4vw,1.8rem);font-weight:900;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  button:focus{outline:4px solid #fff;outline-offset:3px}
+  .error{min-height:1.4em;margin:16px 0 0;color:#ffb3b3;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Family <span>Feud</span></h1>
+  <p>Type the room code from the host phone.</p>
+  <form id="joinForm">
+    <input id="code" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABC123" aria-label="Room code" autofocus>
+    <button type="submit">Join TV display</button>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+</main>
+<script>
+(function(){
+  function clean(value){
+    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+  function go(code){
+    code = clean(code);
+    if(!/^[A-Z0-9]{4,8}$/.test(code)) return false;
+    location.replace("/family-feud/?display=" + encodeURIComponent(code));
+    return true;
+  }
+  var params = new URLSearchParams(location.search);
+  var fromUrl = params.get("display") || params.get("code") || location.search.replace(/^\?/, "") || location.hash.replace(/^#/, "");
+  if(fromUrl && go(fromUrl)) return;
+  var input = document.getElementById("code");
+  var error = document.getElementById("error");
+  input.focus();
+  document.getElementById("joinForm").addEventListener("submit", function(event){
+    event.preventDefault();
+    if(!go(input.value)){
+      error.textContent = "That code does not look right. Check the host phone and try again.";
+      input.select();
+    }
+  });
+})();
+</script>
+</body>
+</html>
