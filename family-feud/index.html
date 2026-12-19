@@ -2850,8 +2850,9 @@ function syncSend(event,payload){
 function broadcastState(){ if(sync.mode==="host") syncSend("state",syncPayload()); }
 var syncDebounce=null;
 var GAME_KEY="ff-game-state-v1";
+var gameRestoreDone=false;
 function saveGameState(){
-  if(sync.mode!=="host")return;
+  if(sync.mode!=="host"||!gameRestoreDone)return;
   try{
     var r=state.round;
     localStorage.setItem(GAME_KEY,JSON.stringify({
@@ -2867,6 +2868,7 @@ function saveGameState(){
 function restoreGameState(){
   var saved=null;
   try{saved=JSON.parse(localStorage.getItem(GAME_KEY)||"null");}catch(e){}
+  gameRestoreDone=true;
   if(!saved)return false;
   if(saved.teams&&saved.teams.length===2)state.teams=saved.teams;
   if(saved.playersPerTeam)state.playersPerTeam=clampPlayers(saved.playersPerTeam);
