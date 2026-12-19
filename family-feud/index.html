@@ -767,6 +767,7 @@ body.display-mode .timer-card .hc-note,body.presentation .timer-card .hc-note,
 body.display-mode .score-adjust,body.presentation .score-adjust,
 body.display-mode #viewEditor,body.presentation #viewEditor,
 body.display-mode #playersCard,body.display-mode #resetBtn,body.display-mode #openFastBtn{display:none!important}
+body.display-mode #viewLobby,body.display-mode #viewEditor{display:none!important}
 body.display-mode .tile,body.presentation .tile{pointer-events:none}
 body.display-mode .team-card input,body.display-mode .q-btn{pointer-events:none}
 #exitPresentation{display:none;position:fixed;right:14px;bottom:14px;z-index:80;opacity:.35}
@@ -904,7 +905,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
       </div>
       <div class="card tv-card" id="tvCard">
         <h3>📺 TV display</h3>
-        <p>Host on this phone, clean board on the TV. Start a room here, then on the TV browser go to germanplusai.com/tv and type the room code. The TV only gets revealed answers, never the answer key.</p>
+        <p>Host on this phone, clean board on the TV. Start a room here, then on the TV browser go to germanplusai.com/tv and type the room code. Browsing categories and editing stay private; the TV shows only the live board or finale.</p>
         <div class="tv-row">
           <button class="big-btn" id="startTvBtn">Start TV room</button>
           <button class="ghost-btn" id="joinTvBtn">Join as TV display</button>
@@ -1945,9 +1946,11 @@ function renderScoreboard(){
 }
 
 /* ================= Views ================= */
-var currentView="viewLobby";
+var currentView="viewLobby", audienceView="viewDisplayWaiting";
 function show(view){
   currentView=view;
+  // Browsing categories, editing, or peeking on the host must never replace the TV canvas.
+  if(!document.body.classList.contains("display-mode")&&(view==="viewBoard"||view==="viewFast"))audienceView=view;
   ["viewLobby","viewBoard","viewFast","viewEditor","viewDisplayWaiting"].forEach(function(v){
     $(v).classList.toggle("hidden", v!==view);
   });
@@ -2064,7 +2067,7 @@ $("resetBtn").addEventListener("click",function(){
   }
   resetArmed=false; this.textContent="Reset game";
   state.teams[0].score=0; state.teams[1].score=0;
-  state.played={}; state.round=null;
+  state.played={}; state.round=null; audienceView="viewDisplayWaiting";
   state.fmAnswers=[[],[]];
   for(var p=0;p<2;p++){ for(var i=0;i<5;i++){ state.fmAnswers[p][i]={text:"",pts:""}; } }
   state.fmTime=[20,25]; fmShown=[0,0]; stopTimer(); GameAudio.stopAll(); fmWinAnnounced=false;
@@ -2215,7 +2218,7 @@ function renderBoard(){
     var rev=r.revealed.has(idx);
     btn.className="tile"+(rev?" revealed":"")+(boardEntering?" tile-enter":"");
     if(boardEntering) btn.style.setProperty("--d", idx*55);
-    btn.disabled=rev || !canReveal(r);
+    btn.disabled=rev || !canReveal(r) || (typeof sync!=="undefined"&&sync.mode==="display");
     btn.setAttribute("aria-label", rev ? ("Answer "+(idx+1)+": "+a[0]+", "+a[1]+" points") : ("Hidden answer "+(idx+1)+", tap to reveal"));
     btn.innerHTML='<span class="rank">'+(idx+1)+'</span><span class="ans">'+esc(a[0])+'</span><span class="pts">'+a[1]+'</span>';
     btn.addEventListener("click",function(){ revealAnswer(idx,btn); });
@@ -2799,18 +2802,19 @@ function roomCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6
 function displayLink(){return location.origin+"/tv?"+sync.room;}
 function syncPayload(){
   var r=state.round;
+  var view=audienceView==="viewBoard"&&r?"viewBoard":audienceView==="viewFast"?"viewFast":"viewDisplayWaiting";
   var round=null;
-  if(r){
+  if(r&&view==="viewBoard"){
     round={uid:r.uid,category:r.category,question:r.question,total:r.answers.length,faceoff:r.faceoff,strikeEvent:r.strikeEvent,
       revealed:Array.from(r.revealed).map(function(idx){return {idx:idx,text:r.answers[idx][0],pts:r.answers[idx][1]};}),
       strikes:r.strikes,controlling:r.controlling,phase:r.phase,winner:r.winner,finalPot:r.finalPot};
   }
   var fmAnswers=state.fmAnswers.map(function(player,p){
     return player.map(function(a,qi){
-      return {text:fmShown[p]>qi*2?a.text:"",pts:fmShown[p]>qi*2+1?a.pts:""};
+      return {text:view==="viewFast"&&fmShown[p]>qi*2?a.text:"",pts:view==="viewFast"&&fmShown[p]>qi*2+1?a.pts:""};
     });
   });
-  return {kind:"state",view:currentView==="viewEditor"?"viewLobby":currentView,
+  return {kind:"state",view:view,
     teams:state.teams,playersPerTeam:state.playersPerTeam,multiplier:state.multiplier,music:state.music,sound:state.sound,round:round,
     status:$("statusBar")?$("statusBar").textContent:"",
     fm:{player:state.fmPlayer,answers:fmAnswers,shown:fmShown.slice(),time:state.fmTime.slice(),running:state.fmRunning},
@@ -2861,6 +2865,14 @@ function connectSync(){
 }
 function applyDisplayState(d){
   if(!d||d.kind!=="state")return;
+  // The TV accepts only dedicated audience screens, even with an older host tab.
+  // Legacy hosts send viewLobby when backing out; keep the existing audience view.
+  var incomingView=d.view;
+  if(incomingView==="viewLobby"||incomingView==="viewEditor"){
+    incomingView=currentView==="viewBoard"&&d.round?"viewBoard":currentView==="viewFast"?"viewFast":"viewDisplayWaiting";
+  }
+  if(incomingView!=="viewBoard"&&incomingView!=="viewFast")incomingView="viewDisplayWaiting";
+  if(incomingView==="viewBoard"&&!d.round)incomingView="viewDisplayWaiting";
   var firstState=!sync.gotState;
   sync.gotState=true;
   state.teams=d.teams; state.multiplier=d.multiplier||1;
@@ -2914,9 +2926,9 @@ function applyDisplayState(d){
     if(!firstState)GameAudio.playCue(d.audio.event.cue,{eventId:d.audio.event.id});
   }
   $("fmQuestions").innerHTML="";
-  var viewChanged=currentView!==(d.view||"viewLobby");
-  if(viewChanged)show(d.view||"viewLobby");
-  if(d.view==="viewBoard"&&state.round){
+  var viewChanged=currentView!==incomingView;
+  if(viewChanged)show(incomingView);
+  if(incomingView==="viewBoard"&&state.round){
     if(boardChanged||viewChanged||firstState){
       renderBoard();
       if(!firstState&&freshReveals.length)animateReveals(freshReveals);
@@ -2925,7 +2937,7 @@ function applyDisplayState(d){
     $("statusBar").textContent=d.status||$("statusBar").textContent;
     if(visualStrike)flashX(visualStrike);
   }
-  if(d.view==="viewFast"){renderFmTv();renderTimer();}
+  if(incomingView==="viewFast"){renderFmTv();renderTimer();}
   renderScoreboard();
 }
 function activateTvRoom(code){
