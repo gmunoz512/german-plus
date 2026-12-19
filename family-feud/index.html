@@ -806,6 +806,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
 .reset-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
 #resetRoundBtn{border-color:#ffb020;color:#ffd27a}
 body.display-mode .host-next-row,body.presentation .host-next-row,body.display-mode .reset-row,body.presentation .reset-row{display:none!important}
+body.display-mode #fmNextBtn,body.presentation #fmNextBtn,body.display-mode #fmNextNote,body.presentation #fmNextNote,body.display-mode #fmVerdict,body.presentation #fmVerdict,body.display-mode .fm-progress,body.presentation .fm-progress{display:none!important}
 @media(max-width:560px){.host-next-row{grid-template-columns:1fr}.host-next-row #undoActionBtn{min-height:48px}}
 /* Smooth flow pass 2: big targets, sticky host dock, lobby quick start, Fast Money next */
 .q-btn{min-height:58px}.seg button{min-height:48px;padding:10px 16px}
@@ -1987,7 +1988,7 @@ function currentPot(){
   if(r.phase==="done") return r.finalPot;
   var sum=0;
   r.revealed.forEach(function(idx){ sum+=r.answers[idx][1]; });
-  return sum*state.multiplier;
+  return sum*(r.multiplier||state.multiplier);
 }
 var prevScores=[0,0], prevPot=0;
 function renderScoreboard(){
@@ -2013,7 +2014,7 @@ function renderScoreboard(){
   }
   prevPot=potNow;
   $("potLabel").textContent = inRound ? "ROUND POT" : "SURVEY SAYS";
-  $("potMult").textContent = inRound ? multLabel(state.multiplier) : "Pick a category";
+  $("potMult").textContent = inRound ? multLabel(state.round.multiplier||state.multiplier) : "Pick a category";
   var active=-1;
   if(inRound){
     var r=state.round;
@@ -2156,7 +2157,7 @@ $("resetBtn").addEventListener("click",function(){
   state.played={}; state.round=null; audienceView="viewDisplayWaiting";
   state.fmAnswers=[[],[]];
   for(var p=0;p<2;p++){ for(var i=0;i<5;i++){ state.fmAnswers[p][i]={text:"",pts:""}; } }
-  state.fmTime=[20,25]; fmShown=[0,0]; stopTimer(); try{localStorage.removeItem("ff-game-state-v1");}catch(e){} GameAudio.stopAll(); fmWinAnnounced=false;
+  state.fmTime=[20,25]; fmShown=[0,0]; fmDupBuzzed={}; state.fmPlayer=0; stopTimer(); try{localStorage.removeItem("ff-game-state-v1");}catch(e){} GameAudio.stopAll(); fmWinAnnounced=false;
   renderCategories(); renderScoreboard(); renderFast();
 });
 
@@ -2181,11 +2182,14 @@ function focusMobileBoard(){
     requestAnimationFrame(function(){stage.scrollIntoView({block:"start",behavior:"auto"});});
   }
 }
-function startRound(ci,qi){
+function startRound(ci,qi,force){
+  if(!force&&sync.mode!=="display"&&state.round&&state.round.phase!=="done"&&!(state.round.catIdx===ci&&state.round.qIdx===qi)){
+    if(!confirm("A round is still in progress ("+state.round.category+"). Abandon it and start this question? Scores stay as they are."))return false;
+  }
   var cat=CATEGORIES[ci], q=cat.questions[qi];
   state.round={
     catIdx:ci, qIdx:qi, category:cat.name, question:q.q, answers:q.answers.slice().sort(function(a,b){return b[1]-a[1];}),
-    uid:String(Date.now())+"-"+(++roundSequence),
+    uid:String(Date.now())+"-"+(++roundSequence),multiplier:state.multiplier,
     revealed:new Set(), strikes:0, controlling:-1, phase:"faceoff", finalPot:0, winner:-1,
     faceoff:{turn:-1,attempts:0,firstTeam:-1,firstRank:null},strikeEvent:null
   };
@@ -2205,6 +2209,7 @@ function startRound(ci,qi){
   fitAnswerText();
   restartAnim(document.querySelector(".oval"),"board-enter",950);
   restartAnim(document.querySelector(".question"),"board-enter",650);
+  return true;
 }
 
 var boardEntering=false,roundSequence=0,strikeSequence=0;
@@ -2223,7 +2228,7 @@ function snapshotHost(label,idx){
     played:JSON.parse(JSON.stringify(state.played)),multiplier:state.multiplier,
     round:{catIdx:r.catIdx,qIdx:r.qIdx,category:r.category,question:r.question,answers:r.answers,uid:r.uid,
       revealed:Array.from(r.revealed),strikes:r.strikes,controlling:r.controlling,phase:r.phase,
-      finalPot:r.finalPot,winner:r.winner,faceoff:JSON.parse(JSON.stringify(r.faceoff)),suddenDeath:!!r.suddenDeath}});
+      finalPot:r.finalPot,winner:r.winner,multiplier:r.multiplier||state.multiplier,faceoff:JSON.parse(JSON.stringify(r.faceoff)),suddenDeath:!!r.suddenDeath}});
   if(hostHistory.length>30)hostHistory.shift();
   renderHostNext();
 }
@@ -2391,7 +2396,7 @@ function renderAnswerKey(){
     row.className="answer-key-row"+(rev?" revealed":"");
     var undoable=rev&&hostHistory.length&&hostHistory[hostHistory.length-1].idx===idx;
     row.disabled=(rev&&!undoable) || (!rev&&!canReveal(r));
-    var pts=state.multiplier>1 ? (a[1]+" × "+state.multiplier+" = "+(a[1]*state.multiplier)) : a[1];
+    var rm=r.multiplier||state.multiplier; var pts=rm>1 ? (a[1]+" × "+rm+" = "+(a[1]*rm)) : a[1];
     row.setAttribute("aria-label", rev ? ("Answer "+(idx+1)+" revealed: "+a[0]+", "+a[1]+" points") : ("Reveal answer "+(idx+1)+": "+a[0]+", "+a[1]+" points"));
     row.innerHTML='<span class="ak-rank">'+(idx+1)+'</span><span class="ak-ans">'+esc(a[0])+(rev?(undoable?' ✓ · tap to undo':' ✓'):'')+'</span><span class="ak-pts">'+pts+' pts</span>';
     row.addEventListener("click",function(){ if(undoable)undoLastTap(); else revealAnswer(idx); });
@@ -2476,8 +2481,10 @@ function renderStatus(){
   if(r.phase==="faceoff"){
     var f=r.faceoff;
     phase.textContent="FACE-OFF"+(f.turn>=0?" · "+teamName(f.turn):"");
-    bar.textContent=f.turn<0?"Captains up. Select who buzzed first.":teamName(f.turn)+": answer now.";
-    $("hostNote").textContent="The highest ranked answer wins. A face-off miss does not use a team strike.";
+    if(f.turn<0){bar.textContent="Captains up. Select who buzzed first.";$("hostNote").textContent="The highest ranked answer wins. A face-off miss does not use a team strike.";}
+    else if(f.attempts===1&&f.firstRank===null){bar.textContent=teamName(f.turn)+": any answer on the board wins the face-off.";$("hostNote").textContent="First captain missed. Reveal their answer, or mark incorrect and both captains buzz again.";}
+    else if(f.attempts===1){bar.textContent=teamName(f.turn)+": beat the #"+(f.firstRank+1)+" answer to win.";$("hostNote").textContent="Reveal a higher-ranked answer to take control. Miss, or a lower answer, and "+teamName(f.firstTeam)+" keeps it.";}
+    else{bar.textContent=teamName(f.turn)+": answer now.";$("hostNote").textContent="Top answer wins instantly. Anything else gives the other captain a shot to beat it.";}
   }else if(r.phase==="choice"){
     phase.textContent="PLAY OR PASS · "+teamName(r.controlling);
     bar.textContent=teamName(r.controlling)+" wins the face-off. Choose play or pass.";
@@ -2497,6 +2504,7 @@ function renderStatus(){
     bar.textContent=teamName(r.controlling)+" has the board. "+(r.answers.length-r.revealed.size)+" answers remaining.";
     $("hostNote").textContent="Correct answer: reveal its tile. Wrong or repeated answer: Strike.";
   }
+  if(r.phase!=="done"&&(r.multiplier||1)!==state.multiplier)$("hostNote").textContent+=" Multiplier change applies next round, this pot stays "+multLabel(r.multiplier||1).toLowerCase()+".";
   var dp=$("dockPrompt");if(dp)dp.textContent=bar.textContent;
 }
 
@@ -2539,10 +2547,12 @@ function gameVerdict(){
   return null;
 }
 function startSuddenDeath(){
+  if(gameVerdict()!=="tied"&&!confirm("Scores are not tied with all rounds played. Start sudden death anyway? First answer on the board wins the game."))return;
   var q=nextQuestion(state.round||{catIdx:0,qIdx:-1})||{ci:0,qi:0};
-  startRound(q.ci,q.qi);
+  state.multiplier=1;
+  if(!startRound(q.ci,q.qi,true))return;
   state.round.suddenDeath=true;
-  state.multiplier=1; setMultiplier(1);
+  state.round.multiplier=1; setMultiplier(1);
   $("questionSub").textContent="SUDDEN DEATH. Captains buzz in. First answer on the board wins the game.";
   renderBoard(); renderStatus(); scheduleSync();
 }
@@ -2557,9 +2567,11 @@ function awardRound(winner,how){
   state.played[r.catIdx+"-"+r.qIdx]=true;
   fanfare();
   var awardedUid=r.uid;
+  r.awardToken=String(Date.now())+"-"+Math.random();
+  var awardToken=r.awardToken;
   setTimeout(function(){
     var rr=state.round;
-    if(rr&&rr.uid===awardedUid&&rr.phase==="done"&&rr.revealed.size<rr.answers.length)$("revealAllBtn").click();
+    if(rr&&rr.uid===awardedUid&&rr.awardToken===awardToken&&rr.phase==="done"&&rr.revealed.size<rr.answers.length)$("revealAllBtn").click();
   },1600);
   var verdict=gameVerdict();
   if(verdict===0||verdict===1)confetti();
@@ -2595,6 +2607,9 @@ $("strikeBtn").addEventListener("click",recordMiss);
 $("undoStrikeBtn").addEventListener("click",function(){
   var r=state.round;
   if(!r || (r.phase!=="play"&&r.phase!=="steal")) return;
+  var top=hostHistory[hostHistory.length-1];
+  if(top&&(top.label==="strike"||top.label==="steal miss")){undoLastTap();return;}
+  snapshotHost("strike fix");
   if(r.phase==="steal"){ r.phase="play"; r.strikes=2; }
   else r.strikes=Math.max(0,r.strikes-1);
   renderBoard(); renderStatus();
@@ -2683,6 +2698,7 @@ document.querySelectorAll("#fmPlayerSeg button").forEach(function(b){
 });
 
 var fmShown=[0,0];
+var fmDupBuzzed={};
 var fmWinAnnounced=false;
 function renderFmTv(){
   var rows=$("fmTvRows"); if(!rows)return;
@@ -2698,12 +2714,14 @@ function renderFmTv(){
     } rows.appendChild(row);
   }
   $("fmTvTotal").textContent=total;
-  $("fmRevealNext").disabled=fmShown[state.fmPlayer]>=10;
-  var step=fmShown[state.fmPlayer];
-  $("fmRevealNext").textContent=step>=10?"All revealed ✓":(step%2===0?"Reveal answer "+(step/2+1)+" of 5":"Reveal points "+((step+1)/2)+" of 5");
-  var undoR=$("fmUndoReveal");if(undoR)undoR.disabled=step<=0;
+  var rp=fmRevealPlayer();
+  $("fmRevealNext").disabled=rp<0;
+  var step=rp<0?10:fmShown[rp];
+  $("fmRevealNext").textContent=rp<0?"All revealed ✓":("Reveal Player "+(rp+1)+(step%2===0?" answer "+(step/2+1)+" of 5":" points "+((step+1)/2)+" of 5"));
+  var undoR=$("fmUndoReveal");if(undoR)undoR.disabled=(fmShown[0]+fmShown[1])<=0;
   renderFmNext();
 }
+function fmRevealPlayer(){return fmShown[0]<10?0:(fmShown[1]<10?1:-1);}
 function fmFilled(player){
   return state.fmAnswers[player].filter(function(a){return String(a.pts).trim()!=="";}).length;
 }
@@ -2711,20 +2729,23 @@ function renderFmNext(){
   var btn=$("fmNextBtn"),note=$("fmNextNote");if(!btn||!note)return;
   var p=state.fmPlayer,filled=fmFilled(p),shown=fmShown[p];
   if(state.fmRunning){btn.textContent="Clock running… tap to pause";note.textContent="Player "+(p+1)+", "+Math.ceil(state.fmTime[p])+" seconds. Type answers as they shout them.";}
-  else if(filled<5){btn.textContent="Next: start Player "+(p+1)+" clock";note.textContent=filled===0?"Player "+(p+1)+" ready? Start the clock, then type each answer and points.":filled+" of 5 scored for Player "+(p+1)+". Finish the points, or restart the clock.";}
+  else if(filled<5){var full=p===0?20:25,left=Math.ceil(state.fmTime[p]);
+    btn.textContent=left>0&&left<full?"Next: resume Player "+(p+1)+" clock ("+left+"s left)":left<=0?"Next: restart Player "+(p+1)+" clock":"Next: start Player "+(p+1)+" clock";
+    note.textContent=filled===0?"Player "+(p+1)+" ready? Start the clock, then type each answer and points.":filled+" of 5 scored for Player "+(p+1)+". Finish the points, or run the clock again.";}
   else if(p===0&&fmFilled(1)<5){btn.textContent="Next: Player 2 up →";note.textContent="Player 1 scored. Player 2, same questions, no repeats.";}
-  else if(shown<10){btn.textContent="Next: reveal on TV ("+shown+"/10)";note.textContent="Both players scored. Reveal answers and points one tap at a time.";}
+  else if(fmShown[0]+fmShown[1]<20){var rp=fmRevealPlayer();btn.textContent="Next: reveal on TV ("+(fmShown[0]+fmShown[1])+"/20)";note.textContent="Both players scored. Revealing Player "+(rp+1)+" next, answers and points one tap at a time.";}
   else{btn.textContent="Fast Money done ✓ Back to categories";note.textContent="Total "+fmTotal()+" of 200.";}
 }
 $("fmRevealNext").addEventListener("click",function(){
-  var player=state.fmPlayer, step=fmShown[player]; if(step>=10)return;
+  var player=fmRevealPlayer(); if(player<0)return; var step=fmShown[player];
   fmShown[player]++;renderFmTv();
   var cell=$("fmTvRows").children[Math.floor(step/2)].children[player*2+step%2];
   cell.classList.add("fm-lit"); if(step%2)emitCue("fmDing");
 });
 $("fmHideTv").addEventListener("click",function(){fmShown=[0,0];renderFmTv();scheduleSync();});
 $("fmUndoReveal").addEventListener("click",function(){
-  if(fmShown[state.fmPlayer]>0){fmShown[state.fmPlayer]--;renderFmTv();scheduleSync();}
+  var player=fmShown[1]>0?1:0;
+  if(fmShown[player]>0){fmShown[player]--;renderFmTv();scheduleSync();}
 });
 $("fmNextBtn").addEventListener("click",function(){
   var p=state.fmPlayer;
@@ -2737,7 +2758,7 @@ $("fmNextBtn").addEventListener("click",function(){
     return;
   }
   if(p===0&&fmFilled(1)<5){document.querySelector('#fmPlayerSeg button[data-player="1"]').click();window.scrollTo({top:0,behavior:"smooth"});return;}
-  if(fmShown[p]<10){$("fmRevealNext").click();return;}
+  if(fmShown[0]+fmShown[1]<20){$("fmRevealNext").click();return;}
   $("fastBackBtn").click();
 });
 function fmTotal(){
@@ -2773,8 +2794,8 @@ function renderFast(){
         var dup=norm(this.value)&&norm(this.value)===norm(state.fmAnswers[0][qi].text);
         this.style.outline=dup?"3px solid #e8262d":"";
         this.title=dup?"Duplicate answer, host buzzes it, zero points":"";
-        if(dup&&!this.dataset.dupBuzzed){this.dataset.dupBuzzed="1";emitCue("duplicate");saved.pts="0";ptsIn.value="0";renderFmScore();}
-        if(!dup)delete this.dataset.dupBuzzed;
+        if(dup&&!fmDupBuzzed[qi]){fmDupBuzzed[qi]=1;emitCue("duplicate");saved.pts="0";ptsIn.value="0";renderFmScore();}
+        if(!dup)delete fmDupBuzzed[qi];
       }
     });
     ptsIn.addEventListener("input",function(){ saved.pts=this.value; renderFmScore(); scheduleSync(); });
@@ -3067,7 +3088,7 @@ $("importQuestionsFile").addEventListener("change",function(){
 
 /* ================= TV display sync ================= */
 var SYNC_URL="wss://gqpglwvsmyevtdnsvtwi.supabase.co/realtime/v1/websocket?apikey=sb_publishable_sT78yM15O2onT6uJ0Ow_TA_hCullxy_&vsn=1.0.0";
-var sync={mode:"host",room:"",ws:null,ref:0,joined:false,timer:null,lastStrikes:0,lastRevealed:0,gotState:false,seq:0,lastSeq:-1,lastStateAt:0,connectAt:0};
+var sync={mode:"host",room:"",ws:null,ref:0,joined:false,timer:null,lastStrikes:0,lastRevealed:0,gotState:false,seq:Date.now(),lastSeq:-1,lastStateAt:0,connectAt:0};
 function roomCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
 function displayLink(){return location.origin+"/tv?"+sync.room;}
 function syncPayload(){
@@ -3085,7 +3106,7 @@ function syncPayload(){
     });
   });
   return {kind:"state",seq:++sync.seq,view:view,
-    teams:state.teams,playersPerTeam:state.playersPerTeam,multiplier:state.multiplier,music:state.music,sound:state.sound,round:round,
+    teams:state.teams,playersPerTeam:state.playersPerTeam,multiplier:(r&&view==="viewBoard")?(r.multiplier||state.multiplier):state.multiplier,music:state.music,sound:state.sound,round:round,
     status:$("statusBar")?$("statusBar").textContent:"",
     fm:{player:state.fmPlayer,answers:fmAnswers,shown:fmShown.slice(),time:state.fmTime.slice(),running:state.fmRunning},
     audio:{settings:GameAudio.settings,event:sync.lastAudioEvent||null}};
@@ -3105,8 +3126,8 @@ function saveGameState(){
     var r=state.round;
     localStorage.setItem(GAME_KEY,JSON.stringify({
       teams:state.teams,playersPerTeam:state.playersPerTeam,multiplier:state.multiplier,
-      played:state.played,view:currentView,
-      round:r?{catIdx:r.catIdx,qIdx:r.qIdx,revealed:Array.from(r.revealed),strikes:r.strikes,
+      played:state.played,view:currentView,audienceView:audienceView,answerKey:!!state.answerKey,
+      round:r?{catIdx:r.catIdx,qIdx:r.qIdx,multiplier:r.multiplier||state.multiplier,revealed:Array.from(r.revealed),strikes:r.strikes,
         controlling:r.controlling,phase:r.phase,finalPot:r.finalPot,winner:r.winner,
         faceoff:r.faceoff,suddenDeath:!!r.suddenDeath}:null,
       fmPlayer:state.fmPlayer,fmAnswers:state.fmAnswers,fmTime:state.fmTime,fmShown:fmShown,hostHistory:hostHistory.slice(-10)
@@ -3125,7 +3146,10 @@ function restoreGameState(){
   if(saved.fmAnswers)state.fmAnswers=saved.fmAnswers;
   if(saved.fmTime)state.fmTime=saved.fmTime;
   if(typeof saved.fmPlayer==="number")state.fmPlayer=saved.fmPlayer;
+  if(saved.audienceView==="viewBoard"||saved.audienceView==="viewFast")audienceView=saved.audienceView;
+  if(saved.answerKey)state.answerKey=true;
   if(saved.fmShown)fmShown=saved.fmShown;
+  if(state.fmAnswers.every(function(pl){return pl.every(function(a){return String(a.pts).trim()!=="";});})&&fmTotal()>=200)fmWinAnnounced=true;
   if(Array.isArray(saved.hostHistory))hostHistory=saved.hostHistory;
   $("teamName0").value=state.teams[0].name||""; $("teamName1").value=state.teams[1].name||"";
   renderPlayers(); renderScoreboard(); renderCategories(); setMultiplier(state.multiplier);
@@ -3136,7 +3160,7 @@ function restoreGameState(){
         answers:q.answers.slice().sort(function(a,b){return b[1]-a[1];}),
         uid:String(Date.now())+"-restored",
         revealed:new Set(saved.round.revealed||[]),strikes:saved.round.strikes||0,
-        controlling:saved.round.controlling==null?-1:saved.round.controlling,
+        controlling:saved.round.controlling==null?-1:saved.round.controlling,multiplier:saved.round.multiplier||saved.multiplier||1,
         phase:saved.round.phase||"faceoff",finalPot:saved.round.finalPot||0,
         winner:saved.round.winner==null?-1:saved.round.winner,
         faceoff:saved.round.faceoff||{turn:-1,attempts:0,firstTeam:-1,firstRank:null},
@@ -3182,10 +3206,12 @@ function connectSync(){
   sync.joined=false;sync.connectAt=Date.now();
   var ws=new WebSocket(SYNC_URL); sync.ws=ws;
   ws.onopen=function(){
+    if(sync.ws!==ws)return;
     ws.send(JSON.stringify({topic:"realtime:family-feud-"+sync.room,event:"phx_join",
       payload:{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[]}},ref:"join"}));
   };
   ws.onmessage=function(ev){
+    if(sync.ws!==ws)return;
     var m; try{m=JSON.parse(ev.data);}catch(e){return;}
     if(m.event==="phx_reply"&&m.ref==="join"){
       sync.joined=m.payload&&m.payload.status==="ok";
@@ -3203,8 +3229,8 @@ function connectSync(){
     }
     if(sync.mode==="display"&&m.payload.event==="state"){ applyDisplayState(data); }
   };
-  ws.onerror=function(){ sync.lastError="websocket error"; };
-  ws.onclose=function(ev){ sync.joined=false; sync.lastError="closed "+ev.code+" "+(ev.reason||"");
+  ws.onerror=function(){ if(sync.ws===ws)sync.lastError="websocket error"; };
+  ws.onclose=function(ev){ if(sync.ws!==ws)return; sync.joined=false; sync.lastError="closed "+ev.code+" "+(ev.reason||"");
     clearInterval(sync.heartbeat);
     if(sync.mode==="host"){$("tvStatus").textContent="Reconnecting… ("+sync.lastError+")";renderTvLight();}
     sync.reconnectDelay=Math.min(15000,(sync.reconnectDelay||2500)*1.6);
