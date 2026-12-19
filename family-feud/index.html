@@ -692,6 +692,30 @@ body.display-mode.in-board .q-text,body.presentation.in-board .q-text{font-size:
  body.display-mode.in-board .tile .pts,body.presentation.in-board .tile .pts{font-size:clamp(1rem,2.6cqw,2.6rem)}
 }
 @media(max-width:600px){.phase-plaque{font-size:.65rem;gap:5px}.faceoff-panel{padding:6px;gap:6px}.faceoff-panel button{font-size:.8rem}.board-stage .board-pot{border-width:2px}.x-flash .big-x{flex-basis:27%;width:27%}}
+/* Host phone: allow natural scrolling, never pin controls over the board. */
+.host-controls .audio-inline{flex-basis:100%;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.audio-inline .ghost-btn{min-height:38px;font-size:.76rem}
+.audio-inline .audio-state{font-size:.72rem;color:#cfdbef}
+.audio-state[data-state="error"]{color:#ffb4ae}
+.audio-state[data-state="playing"]{color:#a8e6c2}
+.native-audio-bank{display:none!important}
+@media(max-width:850px){
+  body:not(.presentation):not(.display-mode) #viewBoard .host-controls{position:relative;bottom:auto;z-index:auto;border-bottom:1px solid #94754e;border-radius:8px;padding-bottom:12px}
+  body:not(.presentation):not(.display-mode) #viewBoard .board-stage{scroll-margin-top:max(8px,env(safe-area-inset-top,0px))}
+  body:not(.presentation):not(.display-mode) #viewBoard .wrap{overflow:visible}
+  #viewBoard .host-controls>.hc-row:first-of-type{width:100%}
+}
+@media(max-width:600px){
+  #viewBoard .host-controls>.hc-row{width:100%}
+  #viewBoard .host-controls>.hc-row:not(:has(#controlSeg)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #viewBoard .host-controls>.hc-row button{min-width:0;overflow-wrap:anywhere}
+  #viewBoard .host-controls #nextRoundBtn{grid-column:1/-1}
+  #viewBoard .host-controls .audio-inline{justify-content:flex-start}
+  #viewBoard .host-controls .audio-inline .audio-state{flex:1;min-width:0}
+}
+@supports not selector(:has(*)){
+  @media(max-width:600px){#viewBoard .host-controls>.hc-row{display:flex;flex-wrap:wrap}}
+}
 /* Question editor */
 .editor-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
 .editor-note{color:var(--muted);line-height:1.45}
@@ -971,9 +995,9 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
         <button class="strike-btn" id="strikeBtn">STRIKE ✕</button>
         <button class="ghost-btn" id="answerKeyBtn" aria-pressed="false" aria-controls="answerKeyPanel">🔑 Host answer key</button>
         <button class="ghost-btn" id="presentationBtn2">📺 Presentation</button>
-        <button class="ghost-btn" id="musicBtn2" aria-pressed="false">🎵 Synth music off</button>
+        <button class="ghost-btn" id="soundBtn2" aria-pressed="true">🔊 Sound on</button>
         <button class="award-btn hidden" id="revealAllBtn">Reveal the rest</button>
-        <button class="big-btn hidden" id="nextRoundBtn">Back to categories</button>
+        <button class="big-btn hidden" id="nextRoundBtn">Next question →</button>
       </div>
       <div class="hc-row" style="margin-top:12px">
         <span class="lbl" style="font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:.75rem;color:var(--muted)">Controlling team</span>
@@ -981,6 +1005,10 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
           <button data-team="0"></button>
           <button data-team="1"></button>
         </div>
+      </div>
+      <div class="audio-inline">
+        <button class="ghost-btn" type="button" id="roundAudioTest">Test sound</button>
+        <span class="audio-state" id="roundAudioState" role="status" aria-live="polite"></span>
       </div>
       <div class="answer-key hidden" id="answerKeyPanel" aria-label="Host answer key">
         <div class="answer-key-head"><b>Host answer key</b><span>Tap a row to reveal that answer on the board.</span></div>
@@ -994,6 +1022,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
           <button class="ghost-btn" id="awardBtn1"></button>
           <button class="ghost-btn" id="undoStrikeBtn">Undo a strike</button>
           <button class="ghost-btn" id="skipFaceoffBtn">Skip face-off · select team</button>
+          <button class="ghost-btn" id="musicBtn2" aria-pressed="false">🎵 Synth music off</button>
         </div>
       </details>
     </div>
@@ -1316,7 +1345,7 @@ function ensureAudio(){
     var comp=audioCtx.createDynamicsCompressor(); window.audioComp=comp;
     musicGain.connect(window.GameAudio?GameAudio.channelGain("music"):comp); comp.connect(audioCtx.destination);
   }
-  if(audioCtx.state==="suspended") audioCtx.resume().catch(function(){});
+  if(audioCtx.state==="suspended"||audioCtx.state==="interrupted") audioCtx.resume().catch(function(){});
   return audioCtx;
 }
 function beep(freq,dur,type,delay){
@@ -1500,9 +1529,9 @@ function fanfare(){ emitCue("roundWin"); emitCue("applause"); }
 var GameAudio=(function(){
   var CUES={
     correct:{label:"Correct answer ding",trigger:"Answer tile reveals",file:"audio/effects/correct-answer-ding.mp3",channel:"sfx",gain:1.8,offset:0.02,duration:0.44,enabled:true},
-    strike:{label:"Wrong answer buzzer",trigger:"Strike X appears",file:"audio/effects/wrong-answer-buzzer.mp3",channel:"sfx",gain:0.45,offset:0.64,duration:1.78,enabled:true,duck:true},
+    strike:{label:"Wrong answer buzzer",trigger:"Strike X appears",file:"audio/effects/wrong-answer-buzzer.mp3",channel:"sfx",gain:0.9,offset:0.64,duration:1.78,enabled:true,duck:true},
     reveal:{label:"Possible board reveal",trigger:"Provisional, round start / reveal all",file:"audio/effects/possible-board-reveal.mp3",channel:"sfx",gain:0.45,offset:0.02,duration:1.03,enabled:false,provisional:true},
-    countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:0.8,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
+    countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:0.9,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
     countdownBed:{label:"Countdown bed (alternate)",trigger:"Provisional alternate timer bed, no ending buzzer",file:"audio/timers/countdown-bed.mp3",channel:"music",gain:3.0,offset:0,duration:17.52,enabled:false,provisional:true},
     intro:{label:"Intro music",trigger:"Game start",channel:"music",enabled:false,missing:true},
     faceoff:{label:"Face-off cue",trigger:"Face-off starts",channel:"music",enabled:false,missing:true},
@@ -1517,15 +1546,54 @@ var GameAudio=(function(){
     transition:{label:"Player transition",trigger:"Between Fast Money players",channel:"music",enabled:false,missing:true},
     closing:{label:"Closing music",trigger:"Game ends",channel:"music",enabled:false,missing:true}
   };
-  var defaults={master:0.85,music:0.20,sfx:0.45,voice:0.6,audience:0.25,muted:false,playback:"host",enabled:{}};
+  var defaults={master:0.9,music:0.20,sfx:0.85,voice:0.6,audience:0.25,muted:false,playback:"host",enabled:{},version:2};
   Object.keys(CUES).forEach(function(k){defaults.enabled[k]=!!CUES[k].enabled;});
   var settings=JSON.parse(JSON.stringify(defaults));
   try{
     var saved=JSON.parse(localStorage.getItem("ff-audio-settings")||"null");
     if(saved){Object.keys(defaults).forEach(function(k){if(saved[k]!==undefined)settings[k]=saved[k];});
-      settings.enabled=Object.assign({},defaults.enabled,saved.enabled||{});}
+      settings.enabled=Object.assign({},defaults.enabled,saved.enabled||{});
+      if(saved.version!==2){
+        settings.version=2;settings.master=Math.max(0.85,settings.master||0);settings.sfx=Math.max(0.85,settings.sfx||0);
+        settings.muted=false;settings.playback="host";
+        ["correct","strike","countdown"].forEach(function(k){settings.enabled[k]=true;});
+        localStorage.setItem("ff-audio-settings",JSON.stringify(settings));
+      }
+    }
   }catch(e){}
   var channels={},buffers={},loading={},active={},pending={},seenEvents={},countdownState={playing:false,startedFor:0};
+  var nativePlayers={},nativeBank=null,lastAudioStatus="Ready";
+  function publishStatus(message,kind){
+    lastAudioStatus=message;
+    var el=document.getElementById("roundAudioState");
+    if(el){el.textContent=message;el.dataset.state=kind||"ready";}
+  }
+  function routeStatus(){
+    return settings.muted?"Sound muted":settings.playback==="tv"?"TV audio selected":settings.playback==="both"?"Audio on both devices":"Sound ready · this device";
+  }
+  function refreshStatus(){publishStatus(routeStatus(),"ready");}
+  function nativeEnabled(){
+    return typeof Audio==="function"&&!(typeof sync!=="undefined"&&sync.mode==="display");
+  }
+  function getNative(name){
+    if(nativePlayers[name])return nativePlayers[name];
+    if(!nativeEnabled())return null;
+    var el=new Audio();
+    el.preload="auto";el.src=assetUrl(CUES[name]);el.setAttribute("playsinline","");
+    el.setAttribute("aria-hidden","true");el.dataset.cue=name;
+    if(!nativeBank){
+      nativeBank=document.createElement("div");nativeBank.className="native-audio-bank";
+      document.body.appendChild(nativeBank);
+    }
+    nativeBank.appendChild(el);nativePlayers[name]=el;
+    return el;
+  }
+  function setNativeVolume(name,el){
+    // Native media playback does not depend on a running Web Audio context.
+    // iOS may use the physical media volume instead of element.volume.
+    el.muted=!!settings.muted;
+    try{el.volume=Math.max(0,Math.min(1,settings.master*settings[CUES[name].channel]*CUES[name].gain));}catch(e){}
+  }
   function save(){try{localStorage.setItem("ff-audio-settings",JSON.stringify(settings));}catch(e){}}
   function assetUrl(cue){
     if(window.__AUDIO_DATA__&&window.__AUDIO_DATA__[cue.file])return window.__AUDIO_DATA__[cue.file];
@@ -1543,6 +1611,7 @@ var GameAudio=(function(){
     return channels[name]||channels.sfx;
   }
   function applyVolumes(){
+    Object.keys(nativePlayers).forEach(function(name){setNativeVolume(name,nativePlayers[name]);});
     if(!channels.master)return;
     var t=audioCtx.currentTime;
     channels.master.gain.setTargetAtTime(settings.muted?0:settings.master,t,0.03);
@@ -1551,8 +1620,11 @@ var GameAudio=(function(){
     });
   }
   function preload(){
-    var ctx=ensureAudio(); if(!ctx)return Promise.resolve();
-    if(audioCtx.state==="suspended")audioCtx.resume().catch(function(){});
+    if(nativeEnabled())Object.keys(CUES).filter(function(k){return CUES[k].file;}).forEach(function(k){try{getNative(k);}catch(e){}});
+    var ctx;
+    try{ctx=ensureAudio();}catch(e){return Promise.resolve();}
+    if(!ctx)return Promise.resolve();
+    if(audioCtx.state==="suspended"||audioCtx.state==="interrupted")audioCtx.resume().catch(function(){});
     var jobs=Object.keys(CUES).filter(function(k){return CUES[k].file&&!buffers[k];}).map(function(k){
       if(loading[k])return loading[k];
       loading[k]=fetch(assetUrl(CUES[k])).then(function(r){
@@ -1581,7 +1653,13 @@ var GameAudio=(function(){
   function stopCue(name){
     pending[name]=(pending[name]||0)+1;
     var a=active[name];
-    if(a){try{a.source.stop();}catch(e){} delete active[name];}
+    if(a){
+      if(a.el){
+        clearTimeout(a.timer);a.el.onloadedmetadata=null;a.el.onended=null;a.el.onerror=null;
+        try{a.el.pause();a.el.currentTime=0;}catch(e){}
+      }else{try{a.source.stop();}catch(e){}}
+      delete active[name];
+    }
     if(name==="countdown")countdownState.playing=false;
   }
   function playCue(name,opts){
@@ -1595,39 +1673,97 @@ var GameAudio=(function(){
       var ids=Object.keys(seenEvents);
       if(ids.length>200)ids.slice(0,100).forEach(function(id){delete seenEvents[id];});
     }
-    var ctx;
-    try{ctx=ensureAudio();}catch(e){return false;}
-    if(!ctx)return false;
-    if(ctx.state==="suspended")ctx.resume().catch(function(){});
     stopCue(name);
     var ticket=pending[name],requestedAt=Date.now();
-    var start=function(){
-      if(pending[name]!==ticket||!buffers[name])return;
-      if(!opts.force&&(!shouldPlayHere()||!state.sound||settings.muted||!settings.enabled[name]))return;
-      var offset=(opts.offset!==undefined?opts.offset:cue.offset)||0;
-      var delay=opts.delay||0;
+    function valid(){
+      return pending[name]===ticket&&(opts.force||(shouldPlayHere()&&state.sound&&!settings.muted&&settings.enabled[name]));
+    }
+    function timing(){
+      var offset=(opts.offset!==undefined?opts.offset:cue.offset)||0,delay=opts.delay||0;
       if(opts.alignCountdown!==undefined){
         var remaining=opts.alignCountdown-(Date.now()-requestedAt)/1000;
-        if(remaining<=0)return;
+        if(remaining<=0)return null;
         var aligned=countdownOffset(remaining);
-        offset=Math.max(0,aligned); delay=Math.max(0,-aligned);
-      }else if(!opts.force&&Date.now()-requestedAt>600)return;
-      var source=ctx.createBufferSource(); source.buffer=buffers[name];
-      var gain=ctx.createGain(); gain.gain.value=cue.gain;
-      source.connect(gain); gain.connect(channelGain(cue.channel));
-      try{source.start(ctx.currentTime+delay,Math.min(offset,Math.max(0,buffers[name].duration-0.05)));}catch(e){return;}
-      active[name]={source:source,gain:gain,startedAt:Date.now()};
+        offset=Math.max(0,aligned);delay=Math.max(0,-aligned);
+      }
+      return {offset:offset,delay:delay};
+    }
+    function statusOk(){
+      publishStatus(cue.label+" · playing","playing");
       if(name==="countdown"&&opts.alignCountdown!==undefined)countdownState.playing=true;
-      source.onended=function(){
-        if(active[name]&&active[name].source===source){
-          delete active[name];
-          if(name==="countdown")countdownState.playing=false;
-        }
-      };
       if(cue.duck)duckMusic();
-    };
-    if(buffers[name])start();
-    else {try{preload().then(start).catch(function(){});}catch(e){return false;}}
+    }
+    function statusEnd(){
+      publishStatus(routeStatus(),"ready");
+      if(name==="countdown")countdownState.playing=false;
+    }
+    function webFallback(){
+      if(!valid())return;
+      var ctx;
+      try{ctx=ensureAudio();}catch(e){publishStatus("Audio unavailable. Tap Test sound.","error");return;}
+      if(!ctx){publishStatus("Audio unavailable. Tap Test sound.","error");return;}
+      if(ctx.state==="suspended"||ctx.state==="interrupted")ctx.resume().catch(function(){});
+      function start(){
+        if(!valid())return;
+        if(!buffers[name]){
+          publishStatus("Sound could not load. Tap Test sound.","error");return;
+        }
+        var t=timing();if(!t)return;
+        if(opts.alignCountdown===undefined&&!opts.force&&Date.now()-requestedAt>1800)return;
+        try{
+          var source=ctx.createBufferSource();source.buffer=buffers[name];
+          var gain=ctx.createGain();gain.gain.value=cue.gain;
+          source.connect(gain);gain.connect(channelGain(cue.channel));
+          source.start(ctx.currentTime+t.delay,Math.min(t.offset,Math.max(0,buffers[name].duration-0.05)));
+          active[name]={source:source,gain:gain,startedAt:Date.now()};
+          source.onended=function(){
+            if(active[name]&&active[name].source===source){delete active[name];statusEnd();}
+          };
+          if(ctx.state==="running"||ctx.state===undefined)statusOk();
+          else if(name==="countdown"&&opts.alignCountdown!==undefined)countdownState.playing=true;
+          else publishStatus("Audio paused by browser. Tap Test sound.","error");
+        }catch(e){publishStatus("Audio could not play. Tap Test sound.","error");}
+      }
+      if(buffers[name])start();
+      else try{preload().then(start).catch(function(){publishStatus("Audio could not load. Tap Test sound.","error");});}catch(e){publishStatus("Audio could not load. Tap Test sound.","error");}
+    }
+    if(nativeEnabled()){
+      try{
+        var el=getNative(name),t=timing();if(!t)return false;
+        setNativeVolume(name,el);
+        if(opts.force)el.muted=false;
+        var entry=active[name]={el:el,timer:null,startedAt:Date.now()};
+        var failed=false;
+        function fail(){
+          if(failed||!valid()||active[name]!==entry)return;
+          failed=true;clearTimeout(entry.timer);el.onloadedmetadata=null;el.onerror=null;el.onended=null;
+          try{el.pause();}catch(e){}
+          delete active[name];
+          webFallback();
+        }
+        function seek(){
+          if(!valid()||active[name]!==entry)return;
+          var target=timing();if(!target)return;
+          try{el.currentTime=Math.min(target.offset,Number.isFinite(el.duration)?Math.max(0,el.duration-.05):target.offset);}catch(e){}
+        }
+        function startNative(){
+          if(!valid()||active[name]!==entry)return;
+          if(el.readyState>=1)seek();
+          else el.onloadedmetadata=seek;
+          el.onended=function(){if(active[name]===entry){delete active[name];statusEnd();}};
+          el.onerror=fail;
+          publishStatus(cue.label+" · starting","ready");
+          var promise=el.play(); // Direct call inside the initiating tap, including iPhone Safari.
+          if(promise&&typeof promise.then==="function"){
+            promise.then(function(){if(valid()&&active[name]===entry)statusOk();}).catch(fail);
+          }else statusOk();
+        }
+        if(t.delay>0)entry.timer=setTimeout(startNative,t.delay*1000);
+        else startNative();
+        return true;
+      }catch(e){if(active[name]&&active[name].el){try{active[name].el.pause();}catch(e2){}delete active[name];}}
+    }
+    webFallback();
     return true;
   }
   function countdownOffset(secondsRemaining){
@@ -1658,9 +1794,9 @@ var GameAudio=(function(){
   function setVolume(channel,value){
     settings[channel]=Math.max(0,Math.min(1,value)); save(); applyVolumes();
   }
-  function setMuted(m){settings.muted=!!m;save();applyVolumes();}
+  function setMuted(m){settings.muted=!!m;save();applyVolumes();refreshStatus();}
   function setEnabled(name,on){settings.enabled[name]=!!on;save();if(!on)stopCue(name);}
-  function setPlayback(mode){if(settings.playback!==mode){stopAll();settings.playback=mode;save();if(state.music)startMusic();}}
+  function setPlayback(mode){if(settings.playback!==mode){stopAll();settings.playback=mode;save();if(state.music)startMusic();}refreshStatus();}
   function applyRemote(remote){
     if(!remote)return;
     ["master","music","sfx","voice","audience","muted","playback"].forEach(function(k){
@@ -1727,14 +1863,14 @@ var GameAudio=(function(){
     });
     var muteBtn=document.getElementById("audioMuteBtn");
     if(muteBtn)muteBtn.addEventListener("click",function(){
-      setMuted(!settings.muted); renderPanel();
+      setSoundOn(settings.muted); renderPanel();
       if(typeof scheduleSync==="function")scheduleSync();
     });
     var stopBtn=document.getElementById("audioStopBtn");
     if(stopBtn)stopBtn.addEventListener("click",function(){stopAll();state.music=false;updateMusicButtons();if(typeof scheduleSync==="function")scheduleSync();});
   }
   return {
-    cues:CUES,settings:settings,preload:preload,playCue:playCue,stopCue:stopCue,
+    cues:CUES,settings:settings,preload:preload,playCue:playCue,stopCue:stopCue,refreshStatus:refreshStatus,
     stopAll:stopAll,startCountdown:startCountdown,stopCountdown:stopCountdown,
     timerExpired:timerExpired,channelGain:channelGain,setVolume:setVolume,
     setMuted:setMuted,setEnabled:setEnabled,setPlayback:setPlayback,
@@ -1866,13 +2002,29 @@ $("peekBtn").addEventListener("click",function(){
   this.textContent=state.peek?"Hide questions":"Host peek at questions";
   renderCategories();
 });
-$("soundBtn").addEventListener("click",function(){
-  state.sound=!state.sound;
-  this.classList.toggle("on",!state.sound);
-  this.setAttribute("aria-pressed",state.sound);
-  this.textContent=state.sound?"Sound on":"Sound off";
-  GameAudio.setMuted(!state.sound); if(state.sound){ startMusic(); } else stopMusic(); scheduleSync();
+function updateSoundButtons(){
+  ["soundBtn","soundBtn2"].forEach(function(id){
+    var b=$(id);if(!b)return;
+    b.classList.toggle("on",!state.sound);
+    b.setAttribute("aria-pressed",state.sound);
+    b.textContent=state.sound?"🔊 Sound on":"🔇 Sound off";
+  });
+}
+function setSoundOn(on){
+  state.sound=!!on;GameAudio.setMuted(!state.sound);updateSoundButtons();
+  if(state.sound){try{GameAudio.preload().catch(function(){});}catch(e){}startMusic();}else stopMusic();
+  scheduleSync();
+}
+state.sound=!GameAudio.settings.muted;
+["soundBtn","soundBtn2"].forEach(function(id){
+  $(id).addEventListener("click",function(){setSoundOn(!state.sound);});
 });
+$("roundAudioTest").addEventListener("click",function(){
+  GameAudio.setPlayback("host");GameAudio.setVolume("master",Math.max(.85,GameAudio.settings.master));
+  GameAudio.setVolume("sfx",Math.max(.85,GameAudio.settings.sfx));GameAudio.setEnabled("correct",true);GameAudio.setEnabled("strike",true);
+  setSoundOn(true);GameAudio.playCue("correct",{force:true});scheduleSync();
+});
+updateSoundButtons();GameAudio.refreshStatus();
 ["musicBtn","musicBtn2"].forEach(function(id){
   var b=$(id); if(b)b.addEventListener("click",toggleMusic);
 });
@@ -1920,6 +2072,25 @@ $("resetBtn").addEventListener("click",function(){
 });
 
 /* ================= Round ================= */
+function nextQuestion(r){
+  if(!r)return null;
+  var queue=[];
+  CATEGORIES.forEach(function(cat,ci){cat.questions.forEach(function(_,qi){queue.push({ci:ci,qi:qi});});});
+  var current=queue.findIndex(function(q){return q.ci===r.catIdx&&q.qi===r.qIdx;});
+  for(var i=1;i<=queue.length;i++){
+    var q=queue[(current+i+queue.length)%queue.length];
+    if(!state.played[q.ci+"-"+q.qi])return q;
+  }
+  return null;
+}
+function focusMobileBoard(){
+  if(typeof window.matchMedia!=="function"||!window.matchMedia("(max-width:850px)").matches)return;
+  if(document.body.classList.contains("presentation")||document.body.classList.contains("display-mode"))return;
+  var stage=document.querySelector("#viewBoard .board-stage");
+  if(stage&&typeof stage.scrollIntoView==="function"){
+    requestAnimationFrame(function(){stage.scrollIntoView({block:"start",behavior:"auto"});});
+  }
+}
 function startRound(ci,qi){
   var cat=CATEGORIES[ci], q=cat.questions[qi];
   state.round={
@@ -1936,6 +2107,7 @@ function startRound(ci,qi){
   clearStrike();
   renderBoard(); renderControlSeg(); renderStatus();
   show("viewBoard");
+  focusMobileBoard();
   GameAudio.stopCountdown();
   emitCue("faceoff");
   startMusic();
@@ -2061,6 +2233,7 @@ function renderBoard(){
   $("skipFaceoffBtn").disabled=r.phase!=="faceoff"&&r.phase!=="choice";
   $("revealAllBtn").classList.toggle("hidden", r.phase!=="done");
   $("nextRoundBtn").classList.toggle("hidden", r.phase!=="done");
+  if(r.phase==="done")$("nextRoundBtn").textContent=nextQuestion(r)?"Next question →":"Fast Money →";
   $("awardBtn0").textContent="Award pot to "+teamName(0);
   $("awardBtn1").textContent="Award pot to "+teamName(1);
   renderScoreboard();
@@ -2213,7 +2386,13 @@ $("revealAllBtn").addEventListener("click",function(){
   animateReveals(fresh);
 });
 $("backBtn").addEventListener("click",function(){ GameAudio.stopAll(); renderCategories(); show("viewLobby"); });
-$("nextRoundBtn").addEventListener("click",function(){ GameAudio.stopAll(); renderCategories(); show("viewLobby"); });
+$("nextRoundBtn").addEventListener("click",function(){
+  var r=state.round;if(!r||r.phase!=="done")return;
+  var q=nextQuestion(r);
+  GameAudio.stopAll();
+  if(q){startRound(q.ci,q.qi);}
+  else{$("openFastBtn").click();}
+});
 
 var strikeHide;
 function strikeArtwork(n){
@@ -2689,7 +2868,7 @@ function applyDisplayState(d){
   if(d.teams&&d.teams[0])$("teamName0").value=d.teams[0].name||"";
   if(d.teams&&d.teams[1])$("teamName1").value=d.teams[1].name||"";
   if(typeof d.music==="boolean"){state.music=d.music;updateMusicButtons();}
-  if(typeof d.sound==="boolean")state.sound=d.sound;
+  if(typeof d.sound==="boolean"){state.sound=d.sound;updateSoundButtons();}
   if(d.audio)GameAudio.applyRemote(d.audio.settings);
   if(state.music&&state.sound)startMusic(); else stopMusic();
   var wasFmRunning=state.fmRunning;
