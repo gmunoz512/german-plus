@@ -1063,6 +1063,9 @@ body.display-mode .lobby-quick,body.presentation .lobby-quick{display:none!impor
       </div>
       <div class="audio-inline">
         <button class="ghost-btn" type="button" id="roundAudioTest">Test sound</button>
+        <button class="ghost-btn" type="button" id="youSaidBtn">You said</button>
+        <button class="ghost-btn" type="button" id="surveySaysBtn">Survey says</button>
+        <button class="ghost-btn" type="button" id="applauseBtn">👏 Audience</button>
         <span class="audio-state" id="roundAudioState" role="status" aria-live="polite"></span>
       </div>
       <div class="answer-key hidden" id="answerKeyPanel" aria-label="Host answer key">
@@ -1594,19 +1597,19 @@ function fanfare(){ emitCue("roundWin"); emitCue("applause"); }
    silent fallback, never a substituted stock sound. */
 var GameAudio=(function(){
   var CUES={
-    correct:{label:"Correct answer, Yes Ding",trigger:"Answer tile reveals",file:"audio/effects/yes-ding.mp3",channel:"sfx",gain:0.7,offset:0,duration:0.87,enabled:true,duck:true},
-    strike:{label:"Wrong answer buzzer",trigger:"Red X strike appears",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:0.6,offset:0,duration:0.86,enabled:true,duck:true},
+    correct:{label:"Correct answer, Yes Ding",trigger:"Answer tile reveals",file:"audio/effects/yes-ding.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.87,enabled:true,duck:true},
+    strike:{label:"Wrong answer buzzer",trigger:"Red X strike appears",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.86,enabled:true,duck:true},
     reveal:{label:"Possible board reveal",trigger:"Provisional, round start / reveal all",file:"audio/effects/possible-board-reveal.mp3",channel:"sfx",gain:0.45,offset:0.02,duration:1.03,enabled:false,provisional:true},
-    countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:0.9,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
+    countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:1.25,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
     countdownBed:{label:"Countdown bed (alternate)",trigger:"Provisional alternate timer bed, no ending buzzer",file:"audio/timers/countdown-bed.mp3",channel:"music",gain:3.0,offset:0,duration:17.52,enabled:false,provisional:true},
     intro:{label:"Intro music",trigger:"Game start",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true,loop:true},
     faceoff:{label:"Face-off cue",trigger:"Face-off starts",file:"audio/effects/faceoff.mp3",channel:"music",gain:0.9,offset:0,duration:5.8,enabled:true},
     faceoffPress:{label:"Face-off buzz-in",trigger:"First accepted buzz",file:"audio/effects/faceoff-press.mp3",channel:"sfx",gain:0.9,offset:0,duration:1.38,enabled:true,duck:true},
     duplicate:{label:"Duplicate answer",trigger:"Fast Money repeat answer",file:"audio/effects/duplicate.mp3",channel:"sfx",gain:1.0,offset:0,duration:0.48,enabled:true,duck:true},
-    surveySays:{label:"Survey says prompt",trigger:"Host reveal prompt",file:"audio/effects/survey-says.mp3",channel:"voice",gain:1.0,offset:0,duration:1.15,enabled:true},
-    youSaid:{label:"You said prompt",trigger:"Host reveal prompt",file:"audio/effects/you-said.mp3",channel:"voice",gain:1.0,offset:0,duration:1.65,enabled:true},
-    suspense:{label:"Suspense bed",trigger:"Steal / reveal suspense",file:"audio/music/suspense.mp3",channel:"music",gain:0.8,offset:0,duration:15.9,enabled:true},
-    applause:{label:"Audience applause",trigger:"Round and final wins",file:"audio/effects/applause.mp3",channel:"audience",gain:0.9,offset:0,duration:6.46,enabled:true},
+    surveySays:{label:"Survey says prompt",trigger:"Host reveal prompt",file:"audio/effects/survey-says.mp3",channel:"voice",gain:1.25,duck:true,offset:0,duration:1.15,enabled:true},
+    youSaid:{label:"You said prompt",trigger:"Host reveal prompt",file:"audio/effects/you-said.mp3",channel:"voice",gain:1.25,duck:true,offset:0,duration:1.65,enabled:true},
+    suspense:{label:"Suspense bed",trigger:"Steal / reveal suspense",file:"audio/music/suspense.mp3",channel:"sfx",gain:1.35,offset:0,duration:15.9,enabled:true},
+    applause:{label:"Audience applause",trigger:"Round and final wins",file:"audio/effects/applause.mp3",channel:"audience",gain:1.25,duck:true,offset:0,duration:6.46,enabled:true},
     roundWin:{label:"Round victory",trigger:"Round awarded",file:"audio/music/round-win.mp3",channel:"music",gain:0.9,offset:0,duration:7.08,enabled:true},
     finalWin:{label:"Fast Money victory",trigger:"200 points reached",file:"audio/music/final-win.mp3",channel:"music",gain:0.9,offset:0,duration:10.25,enabled:true},
     transition:{label:"Player transition",trigger:"Between Fast Money players",file:"audio/music/transition.mp3",channel:"music",gain:0.9,offset:0,duration:12.42,enabled:true},
@@ -1617,16 +1620,16 @@ var GameAudio=(function(){
     strikeAlt:{label:"Alternate wrong answer, Incorrect Buzzer",trigger:"Alternate strike, audition",file:"audio/effects/strike-alt.mp3",channel:"sfx",gain:1.2,offset:1.18,duration:2.39,enabled:false,provisional:true},
     strikePH:{label:"Alternate wrong answer, PH edition",trigger:"Alternate strike, audition",file:"audio/effects/strike-ph.mp3",channel:"sfx",gain:3.0,offset:0.65,duration:1.30,enabled:false,provisional:true}
   };
-  var defaults={master:0.9,music:0.35,sfx:0.85,voice:0.6,audience:0.25,muted:false,playback:"host",enabled:{},version:6};
+  var defaults={master:0.95,music:0.35,sfx:0.95,voice:0.95,audience:0.95,muted:false,playback:"both",enabled:{},version:7};
   Object.keys(CUES).forEach(function(k){defaults.enabled[k]=!!CUES[k].enabled;});
   var settings=JSON.parse(JSON.stringify(defaults));
   try{
     var saved=JSON.parse(localStorage.getItem("ff-audio-settings")||"null");
     if(saved){Object.keys(defaults).forEach(function(k){if(saved[k]!==undefined)settings[k]=saved[k];});
       settings.enabled=Object.assign({},defaults.enabled,saved.enabled||{});
-      if(saved.version!==6){
-        settings.version=6;settings.music=Math.max(0.35,settings.music||0);settings.master=Math.max(0.85,settings.master||0);settings.sfx=Math.max(0.85,settings.sfx||0);
-        settings.muted=false;settings.playback="host";
+      if(saved.version!==7){
+        settings.version=7;settings.music=Math.max(0.35,settings.music||0);settings.master=Math.max(0.95,settings.master||0);settings.sfx=Math.max(0.95,settings.sfx||0);settings.voice=Math.max(0.95,settings.voice||0);settings.audience=Math.max(0.95,settings.audience||0);
+        settings.muted=false;settings.playback="both";
         ["correct","strike","countdown","intro","faceoff","faceoffPress","duplicate","surveySays","youSaid","suspense","applause","roundWin","finalWin","transition","closing","fmDing","introAnnouncer"].forEach(function(k){settings.enabled[k]=true;});
         localStorage.setItem("ff-audio-settings",JSON.stringify(settings));
       }
@@ -1644,7 +1647,7 @@ var GameAudio=(function(){
   }
   function refreshStatus(){publishStatus(routeStatus(),"ready");}
   function nativeEnabled(){
-    return typeof Audio==="function"&&!(typeof sync!=="undefined"&&sync.mode==="display");
+    return typeof Audio==="function";
   }
   function getNative(name){
     if(nativePlayers[name])return nativePlayers[name];
@@ -1690,24 +1693,46 @@ var GameAudio=(function(){
       channels[ch].gain.setTargetAtTime(settings[ch],t,0.03);
     });
   }
+  function dataBuffer(url){
+    var comma=url.indexOf(","),meta=url.slice(0,comma),data=url.slice(comma+1);
+    if(/;base64$/i.test(meta)||meta.indexOf("base64")>=0){
+      var bin=atob(data),bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+    return new TextEncoder().encode(decodeURIComponent(data)).buffer;
+  }
+  function loadCue(k){
+    if(buffers[k])return Promise.resolve(buffers[k]);
+    if(loading[k])return loading[k];
+    var ctx; try{ctx=ensureAudio();}catch(e){return Promise.resolve(null);}
+    if(!ctx)return Promise.resolve(null);
+    var url=assetUrl(CUES[k]);
+    var raw=(url.indexOf("data:")===0)?Promise.resolve(dataBuffer(url)):fetch(url).then(function(r){if(!r.ok)throw new Error("audio "+r.status);return r.arrayBuffer();});
+    loading[k]=raw.then(function(buf){return ctx.decodeAudioData(buf);})
+      .then(function(decoded){buffers[k]=decoded;return decoded;})
+      .catch(function(){buffers[k]=null;return null;})
+      .then(function(v){delete loading[k];return v;});
+    return loading[k];
+  }
+  function unlock(){
+    var ctx; try{ctx=ensureAudio();}catch(e){return Promise.resolve(false);}
+    if(!ctx)return Promise.resolve(false);
+    try{
+      var src=ctx.createBufferSource();src.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+      src.connect(ctx.destination);src.start(0);
+    }catch(e){}
+    var resumed=(ctx.state==="suspended"||ctx.state==="interrupted")?ctx.resume().catch(function(){}):Promise.resolve();
+    return resumed.then(function(){return ctx.state==="running";});
+  }
   function preload(){
-    if(nativeEnabled())Object.keys(CUES).filter(function(k){return CUES[k].file;}).forEach(function(k){try{getNative(k);}catch(e){}});
-    var ctx;
-    try{ctx=ensureAudio();}catch(e){return Promise.resolve();}
+    var ctx; try{ctx=ensureAudio();}catch(e){return Promise.resolve();}
     if(!ctx)return Promise.resolve();
-    if(audioCtx.state==="suspended"||audioCtx.state==="interrupted")audioCtx.resume().catch(function(){});
-    var jobs=Object.keys(CUES).filter(function(k){return CUES[k].file&&!buffers[k];}).map(function(k){
-      if(loading[k])return loading[k];
-      loading[k]=fetch(assetUrl(CUES[k])).then(function(r){
-        if(!r.ok)throw new Error("audio "+r.status);
-        return r.arrayBuffer();
-      }).then(function(buf){return audioCtx.decodeAudioData(buf);})
-      .then(function(decoded){buffers[k]=decoded;})
-      .catch(function(){buffers[k]=null;})
-      .then(function(){delete loading[k];});
-      return loading[k];
-    });
-    return Promise.all(jobs);
+    if(ctx.state==="suspended"||ctx.state==="interrupted")ctx.resume().catch(function(){});
+    var priority=["correct","strike","suspense","countdown","intro","faceoff","faceoffPress","duplicate","fmDing","roundWin","applause"];
+    var rest=Object.keys(CUES).filter(function(k){return CUES[k].file&&priority.indexOf(k)<0;});
+    return Promise.all(priority.filter(function(k){return CUES[k]&&CUES[k].file;}).map(loadCue))
+      .then(function(){return Promise.all(rest.map(loadCue));});
   }
   function shouldPlayHere(){
     var isDisplay=(typeof sync!=="undefined"&&sync.mode==="display");
@@ -1814,9 +1839,10 @@ var GameAudio=(function(){
         }catch(e){publishStatus("Audio could not play. Tap Test sound.","error");}
       }
       if(buffers[name])start();
-      else try{preload().then(start).catch(function(){publishStatus("Audio could not load. Tap Test sound.","error");});}catch(e){publishStatus("Audio could not load. Tap Test sound.","error");}
+      else loadCue(name).then(function(buf){if(buf)start();else nativeFallback();}).catch(nativeFallback);
     }
-    if(nativeEnabled()){
+    function nativeFallback(){
+      if(!valid()||!nativeEnabled()){publishStatus("Sound could not load. Tap Test sound.","error");return false;}
       try{
         var el=getNative(name),t=timing();if(!t)return false;
         setNativeVolume(name,el);
@@ -1850,8 +1876,9 @@ var GameAudio=(function(){
         if(t.delay>0)entry.timer=setTimeout(startNative,t.delay*1000);
         else startNative();
         return true;
-      }catch(e){if(active[name]&&active[name].el){try{active[name].el.pause();}catch(e2){}delete active[name];}}
+      }catch(e){if(active[name]&&active[name].el){try{active[name].el.pause();}catch(e2){}delete active[name];}publishStatus("Sound could not play. Tap Test sound.","error");return false;}
     }
+    unlock();
     webFallback();
     return true;
   }
@@ -1959,7 +1986,7 @@ var GameAudio=(function(){
     if(stopBtn)stopBtn.addEventListener("click",function(){stopAll();state.music=false;updateMusicButtons();if(typeof scheduleSync==="function")scheduleSync();});
   }
   return {
-    cues:CUES,settings:settings,preload:preload,playCue:playCue,stopCue:stopCue,refreshStatus:refreshStatus,
+    cues:CUES,settings:settings,preload:preload,unlock:unlock,playCue:playCue,stopCue:stopCue,refreshStatus:refreshStatus,
     stopAll:stopAll,startCountdown:startCountdown,stopCountdown:stopCountdown,
     timerExpired:timerExpired,channelGain:channelGain,setVolume:setVolume,
     setMuted:setMuted,setEnabled:setEnabled,setPlayback:setPlayback,
@@ -1973,7 +2000,7 @@ function emitCue(name){
   if(typeof sync!=="undefined"&&sync.mode==="host"){
     sync.audioSeq=(sync.audioSeq||0)+1;
     var id=Date.now()+"-"+sync.audioSeq;
-    sync.lastAudioEvent={id:id,cue:name};
+    sync.lastAudioEvent={id:id,cue:name,route:GameAudio.settings.playback};
     var played=GameAudio.playCue(name,{eventId:id});
     if(typeof scheduleSync==="function")scheduleSync();
     return played;
@@ -2103,7 +2130,7 @@ function updateSoundButtons(){
 }
 function setSoundOn(on){
   state.sound=!!on;GameAudio.setMuted(!state.sound);updateSoundButtons();
-  if(state.sound){try{GameAudio.preload().catch(function(){});}catch(e){}startMusic();}else stopMusic();
+  if(state.sound){try{GameAudio.unlock();GameAudio.preload().catch(function(){});}catch(e){}startMusic();}else stopMusic();
   scheduleSync();
 }
 state.sound=!GameAudio.settings.muted;
@@ -2111,21 +2138,22 @@ state.sound=!GameAudio.settings.muted;
   $(id).addEventListener("click",function(){setSoundOn(!state.sound);});
 });
 $("roundAudioTest").addEventListener("click",function(){
-  GameAudio.setPlayback("host");GameAudio.setVolume("master",Math.max(.85,GameAudio.settings.master));
-  GameAudio.setVolume("sfx",Math.max(.85,GameAudio.settings.sfx));GameAudio.setEnabled("correct",true);GameAudio.setEnabled("strike",true);
+  GameAudio.setPlayback("both");GameAudio.setVolume("master",Math.max(.95,GameAudio.settings.master));
+  GameAudio.setVolume("sfx",Math.max(.95,GameAudio.settings.sfx));["correct","strike","suspense","countdown"].forEach(function(k){GameAudio.setEnabled(k,true);});GameAudio.unlock();
   setSoundOn(true);GameAudio.playCue("correct",{force:true});scheduleSync();
 });
+[["youSaidBtn","youSaid"],["surveySaysBtn","surveySays"],["applauseBtn","applause"]].forEach(function(pair){var b=$(pair[0]);if(b)b.addEventListener("click",function(){GameAudio.unlock();emitCue(pair[1]);});});
 updateSoundButtons();GameAudio.refreshStatus();
 ["musicBtn","musicBtn2"].forEach(function(id){
   var b=$(id); if(b)b.addEventListener("click",toggleMusic);
 });
 var tvSoundBtn=$("tvSoundBtn");
-if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;startMusic();if(typeof sync!=="undefined"&&sync.mode==="display")syncSend("hello",{kind:"hello",room:sync.room,sound:true});});
+if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;GameAudio.unlock();GameAudio.preload().catch(function(){});startMusic();if(typeof sync!=="undefined"&&sync.mode==="display")syncSend("hello",{kind:"hello",room:sync.room,sound:true});});
 var ceremonyBtn=$("ceremonyBtn");
 if(ceremonyBtn)ceremonyBtn.addEventListener("click",function(){emitCue("introAnnouncer");emitCue("applause");});
 updateMusicButtons();
 /* Browsers need a tap before audio: first interaction starts the theme. */
-["pointerdown","touchend"].forEach(function(ev){document.addEventListener(ev,function(){try{GameAudio.preload().catch(function(){});if(state.music)startMusic();}catch(e){}});});
+["pointerdown","touchend","click"].forEach(function(ev){document.addEventListener(ev,function(){try{GameAudio.unlock();GameAudio.preload().catch(function(){});if(state.music&&state.sound)startMusic();}catch(e){}},{passive:true});});
 GameAudio.renderPanel();
 
 document.querySelectorAll("[data-players]").forEach(function(b){
@@ -3302,7 +3330,7 @@ function applyDisplayState(d){
   } else { state.round=null; sync.lastStrikes=0; sync.lastRevealed=0;sync.lastStrikeEvent=null;clearStrike(); }
   if(d.audio&&d.audio.event&&d.audio.event.id!==sync.lastPlayedAudioId){
     sync.lastPlayedAudioId=d.audio.event.id;
-    if(!firstState)GameAudio.playCue(d.audio.event.cue,{eventId:d.audio.event.id});
+    if(!firstState&&(!d.audio.event.route||d.audio.event.route==="tv"||d.audio.event.route==="both"))GameAudio.playCue(d.audio.event.cue,{eventId:d.audio.event.id,force:true});
   }
   $("fmQuestions").innerHTML="";
   var viewChanged=currentView!==incomingView;
@@ -3707,7 +3735,7 @@ function renderPass4(){
 var rb=$("p4RehearsalBtn");if(rb)rb.addEventListener("click",function(){rehearsalActive?exitRehearsal():startRehearsal();});
 var xb=$("p4ExitRehearsal");if(xb)xb.addEventListener("click",exitRehearsal);
 var sb=$("p4SoundBtn");if(sb)sb.addEventListener("click",function(){
-  setSoundOn(true);GameAudio.setPlayback("host");emitCue("correct");
+  setSoundOn(true);GameAudio.setPlayback("both");GameAudio.unlock();emitCue("correct");
   toast("Host test sound sent. If you heard it, tick the checklist.");
 });
 var tb=$("p4TvBtn");if(tb)tb.addEventListener("click",function(){
