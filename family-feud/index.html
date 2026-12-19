@@ -792,6 +792,21 @@ body.presentation #exitPresentation{display:block}
 .audio-enable{white-space:nowrap}
 body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
 @media(max-width:640px){.audio-row>span:first-child{min-width:92px}.audio-cue{flex-wrap:wrap}}
+
+/* Smooth host flow */
+.host-next-row{display:grid;grid-template-columns:1fr auto;gap:10px;margin:0 0 12px}
+#hostNextBtn{min-height:64px;font-size:1.25rem;font-weight:900;letter-spacing:.02em;border-radius:8px}
+#undoActionBtn{min-height:64px;padding:10px 16px;font-weight:900}
+#undoActionBtn:disabled{opacity:.38}
+.tv-light{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:.86rem;padding:8px 11px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(0,0,0,.28)}
+.tv-light .dot{width:12px;height:12px;border-radius:50%;background:#777;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+.tv-light.ok .dot{background:#31d66b;box-shadow:0 0 12px #31d66b}
+.tv-light.warn .dot{background:#ffb020;box-shadow:0 0 12px #ffb020}
+.tv-light.bad .dot{background:#ff3b30;box-shadow:0 0 12px #ff3b30}
+.reset-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
+#resetRoundBtn{border-color:#ffb020;color:#ffd27a}
+body.display-mode .host-next-row,body.presentation .host-next-row,body.display-mode .reset-row,body.presentation .reset-row{display:none!important}
+@media(max-width:560px){.host-next-row{grid-template-columns:1fr}.host-next-row #undoActionBtn{min-height:48px}}
 </style>
 </head>
 <body>
@@ -916,7 +931,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
         <div class="tv-row hidden" id="tvRoomInfo">
           <span>Room code</span><span class="tv-code" id="tvRoomCode"></span>
           <button class="ghost-btn" id="copyTvLinkBtn">Copy display link</button>
-          <span class="tv-status" id="tvStatus"></span>
+          <span class="tv-status" id="tvStatus"></span><span class="tv-light" id="tvLightLobby"><span class="dot"></span><span>TV not connected</span></span>
         </div>
         <p class="tv-link hidden" id="tvDisplayLink"></p>
       </div>
@@ -987,6 +1002,11 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
     </div>
 
     <div class="host-controls">
+      <div class="host-next-row">
+        <button class="big-btn" id="hostNextBtn" type="button">Next</button>
+        <button class="ghost-btn" id="undoActionBtn" type="button" disabled>↩ Undo last tap</button>
+      </div>
+      <div style="margin:0 0 12px"><span class="tv-light" id="tvLightBoard"><span class="dot"></span><span>TV not connected</span></span></div>
       <div class="faceoff-panel" id="faceoffPanel">
         <p class="phase-instruction" id="faceoffInstruction"></p>
         <button class="ghost-btn buzz-team" id="buzzTeam0" type="button"></button>
@@ -1018,6 +1038,10 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
         <div class="answer-key-list" id="answerKeyList"></div>
       </div>
       <p class="hc-note" id="hostNote">Host: tap an answer when a player gets it. Wrong guess, hit Strike.</p>
+      <div class="reset-row" aria-label="Reset controls">
+        <button class="ghost-btn" id="resetRoundBtn" type="button">Reset this round</button>
+        <button class="danger-btn" id="resetGameBoardBtn" type="button">Reset whole game</button>
+      </div>
       <details class="host-fix">
         <summary>Host fixes, award points manually</summary>
         <div class="fix-grid">
@@ -1529,15 +1553,15 @@ function fanfare(){ emitCue("roundWin"); emitCue("applause"); }
    silent fallback, never a substituted stock sound. */
 var GameAudio=(function(){
   var CUES={
-    correct:{label:"Correct answer, Yes Ding",trigger:"Answer tile reveals",file:"audio/effects/yes-ding.mp3",channel:"sfx",gain:0.7,offset:0,duration:0.87,enabled:true},
+    correct:{label:"Correct answer, Yes Ding",trigger:"Answer tile reveals",file:"audio/effects/yes-ding.mp3",channel:"sfx",gain:0.7,offset:0,duration:0.87,enabled:true,duck:true},
     strike:{label:"Wrong answer buzzer",trigger:"Red X strike appears",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:0.6,offset:0,duration:0.86,enabled:true,duck:true},
     reveal:{label:"Possible board reveal",trigger:"Provisional, round start / reveal all",file:"audio/effects/possible-board-reveal.mp3",channel:"sfx",gain:0.45,offset:0.02,duration:1.03,enabled:false,provisional:true},
     countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:0.9,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
     countdownBed:{label:"Countdown bed (alternate)",trigger:"Provisional alternate timer bed, no ending buzzer",file:"audio/timers/countdown-bed.mp3",channel:"music",gain:3.0,offset:0,duration:17.52,enabled:false,provisional:true},
     intro:{label:"Intro music",trigger:"Game start",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true,loop:true},
     faceoff:{label:"Face-off cue",trigger:"Face-off starts",file:"audio/effects/faceoff.mp3",channel:"music",gain:0.9,offset:0,duration:5.8,enabled:true},
-    faceoffPress:{label:"Face-off buzz-in",trigger:"First accepted buzz",file:"audio/effects/faceoff-press.mp3",channel:"sfx",gain:0.9,offset:0,duration:1.38,enabled:true},
-    duplicate:{label:"Duplicate answer",trigger:"Fast Money repeat answer",file:"audio/effects/duplicate.mp3",channel:"sfx",gain:1.0,offset:0,duration:0.48,enabled:true},
+    faceoffPress:{label:"Face-off buzz-in",trigger:"First accepted buzz",file:"audio/effects/faceoff-press.mp3",channel:"sfx",gain:0.9,offset:0,duration:1.38,enabled:true,duck:true},
+    duplicate:{label:"Duplicate answer",trigger:"Fast Money repeat answer",file:"audio/effects/duplicate.mp3",channel:"sfx",gain:1.0,offset:0,duration:0.48,enabled:true,duck:true},
     surveySays:{label:"Survey says prompt",trigger:"Host reveal prompt",file:"audio/effects/survey-says.mp3",channel:"voice",gain:1.0,offset:0,duration:1.15,enabled:true},
     youSaid:{label:"You said prompt",trigger:"Host reveal prompt",file:"audio/effects/you-said.mp3",channel:"voice",gain:1.0,offset:0,duration:1.65,enabled:true},
     suspense:{label:"Suspense bed",trigger:"Steal / reveal suspense",file:"audio/music/suspense.mp3",channel:"music",gain:0.8,offset:0,duration:15.9,enabled:true},
@@ -1546,7 +1570,7 @@ var GameAudio=(function(){
     finalWin:{label:"Fast Money victory",trigger:"200 points reached",file:"audio/music/final-win.mp3",channel:"music",gain:0.9,offset:0,duration:10.25,enabled:true},
     transition:{label:"Player transition",trigger:"Between Fast Money players",file:"audio/music/transition.mp3",channel:"music",gain:0.9,offset:0,duration:12.42,enabled:true},
     closing:{label:"Closing music",trigger:"Game ends",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true},
-    fmDing:{label:"Fast Money ding",trigger:"Fast Money points revealed",file:"audio/effects/fm-ding.mp3",channel:"sfx",gain:1.2,offset:0,duration:2.52,enabled:true},
+    fmDing:{label:"Fast Money ding",trigger:"Fast Money points revealed",file:"audio/effects/fm-ding.mp3",channel:"sfx",gain:1.2,offset:0,duration:2.52,enabled:true,duck:true},
     introAlt:{label:"Alternate opening, Intro Theme",trigger:"Alternate opening music, audition",file:"audio/music/intro-alt.mp3",channel:"music",gain:0.9,offset:0,duration:28.05,enabled:false,provisional:true},
     introAnnouncer:{label:"Intro with Announcer",trigger:"Opening ceremony, introducing teams",file:"audio/music/intro-announcer.mp3",channel:"music",gain:0.9,offset:0,duration:16.88,enabled:true},
     strikeAlt:{label:"Alternate wrong answer, Incorrect Buzzer",trigger:"Alternate strike, audition",file:"audio/effects/strike-alt.mp3",channel:"sfx",gain:1.2,offset:1.18,duration:2.39,enabled:false,provisional:true},
@@ -1649,12 +1673,30 @@ var GameAudio=(function(){
     if(settings.playback==="both")return true;
     return isDisplay?settings.playback==="tv":settings.playback==="host";
   }
+  var duckTimer=null;
   function duckMusic(){
-    if(!musicGain||!audioCtx)return;
-    var t=audioCtx.currentTime;
-    musicGain.gain.cancelScheduledValues(t);
-    musicGain.gain.setTargetAtTime(0.12,t,0.03);
-    musicGain.gain.setTargetAtTime(0.55,t+0.9,0.25);
+    if(musicGain&&audioCtx){
+      var t=audioCtx.currentTime;
+      musicGain.gain.cancelScheduledValues(t);
+      musicGain.gain.setTargetAtTime(0.12,t,0.03);
+      musicGain.gain.setTargetAtTime(0.55,t+0.9,0.25);
+    }
+    if(channels.music&&audioCtx){
+      var mt=audioCtx.currentTime;
+      channels.music.gain.cancelScheduledValues(mt);
+      channels.music.gain.setTargetAtTime(settings.music*0.22,mt,0.03);
+      channels.music.gain.setTargetAtTime(settings.music,mt+0.95,0.28);
+    }
+    ["intro","suspense","faceoff"].forEach(function(name){
+      var el=nativePlayers[name]; if(!el||el.paused)return;
+      try{el.volume=Math.max(0,Math.min(1,settings.master*settings.music*CUES[name].gain*0.22));}catch(e){}
+    });
+    clearTimeout(duckTimer);
+    duckTimer=setTimeout(function(){
+      ["intro","suspense","faceoff"].forEach(function(name){
+        var el=nativePlayers[name]; if(el)setNativeVolume(name,el);
+      });
+    },1100);
   }
   function stopCue(name){
     pending[name]=(pending[name]||0)+1;
@@ -2037,7 +2079,7 @@ updateSoundButtons();GameAudio.refreshStatus();
   var b=$(id); if(b)b.addEventListener("click",toggleMusic);
 });
 var tvSoundBtn=$("tvSoundBtn");
-if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;startMusic();});
+if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;startMusic();if(typeof sync!=="undefined"&&sync.mode==="display")syncSend("hello",{kind:"hello",room:sync.room,sound:true});});
 var ceremonyBtn=$("ceremonyBtn");
 if(ceremonyBtn)ceremonyBtn.addEventListener("click",function(){emitCue("introAnnouncer");emitCue("applause");});
 updateMusicButtons();
@@ -2067,14 +2109,9 @@ document.querySelectorAll("[data-adj]").forEach(function(b){
   });
 });
 
-var resetArmed=false;
 $("resetBtn").addEventListener("click",function(){
-  if(!resetArmed){
-    resetArmed=true; this.textContent="Tap again to reset everything";
-    var btn=this; setTimeout(function(){ resetArmed=false; btn.textContent="Reset game"; },3500);
-    return;
-  }
-  resetArmed=false; this.textContent="Reset game";
+  if(this.dataset.confirmed!=="1"&&!confirm("Reset the WHOLE game? All scores, played rounds and Fast Money will be cleared."))return;
+  delete this.dataset.confirmed;hostHistory=[];
   state.teams[0].score=0; state.teams[1].score=0;
   state.played={}; state.round=null; audienceView="viewDisplayWaiting";
   state.fmAnswers=[[],[]];
@@ -2115,6 +2152,7 @@ function startRound(ci,qi){
   $("questionText").textContent=q.q;
   $("questionSub").textContent="Top "+q.answers.length+" answers on the board. Face-off first, captains up.";
   boardEntering=true;
+  hostHistory=[];
   state.answerKey=false;
   clearStrike();
   renderBoard(); renderControlSeg(); renderStatus();
@@ -2136,6 +2174,77 @@ function clearStrike(){
 function canReveal(r){
   return !!r&&(r.phase==="play"||r.phase==="steal"||(r.phase==="faceoff"&&r.faceoff.turn>=0));
 }
+var hostHistory=[];
+function snapshotHost(label,idx){
+  if(!state.round||sync.mode==="display")return;
+  var r=state.round;
+  hostHistory.push({label:label,idx:idx==null?-1:idx,scores:[state.teams[0].score,state.teams[1].score],
+    played:JSON.parse(JSON.stringify(state.played)),multiplier:state.multiplier,
+    round:{catIdx:r.catIdx,qIdx:r.qIdx,category:r.category,question:r.question,answers:r.answers,uid:r.uid,
+      revealed:Array.from(r.revealed),strikes:r.strikes,controlling:r.controlling,phase:r.phase,
+      finalPot:r.finalPot,winner:r.winner,faceoff:JSON.parse(JSON.stringify(r.faceoff)),suddenDeath:!!r.suddenDeath}});
+  if(hostHistory.length>30)hostHistory.shift();
+  renderHostNext();
+}
+function undoLastTap(){
+  var h=hostHistory.pop(); if(!h)return;
+  state.teams[0].score=h.scores[0];state.teams[1].score=h.scores[1];
+  state.played=h.played;state.multiplier=h.multiplier;
+  state.round=h.round;state.round.revealed=new Set(h.round.revealed);state.round.strikeEvent=null;
+  clearStrike();renderBoard();renderStatus();renderCategories();scheduleSync();
+}
+function renderHostNext(){
+  var btn=$("hostNextBtn"),undo=$("undoActionBtn");if(!btn||!undo)return;
+  var r=state.round;
+  undo.disabled=!hostHistory.length;
+  undo.textContent=hostHistory.length?"↩ Undo: "+hostHistory[hostHistory.length-1].label:"↩ Undo last tap";
+  if(!r){btn.textContent="Next: pick a question";btn.disabled=true;return;}
+  btn.disabled=false;
+  if(r.phase==="faceoff"&&r.faceoff.turn<0)btn.textContent="Next: who buzzed first?";
+  else if(r.phase==="faceoff")btn.textContent="Next: "+teamName(r.faceoff.turn)+" answer";
+  else if(r.phase==="choice")btn.textContent="Next: PLAY · "+teamName(r.controlling);
+  else if(r.phase==="steal")btn.textContent="Next: steal guess · "+teamName(1-r.controlling);
+  else if(r.phase==="done")btn.textContent=gameVerdict()==="tied"?"Next: sudden death →":nextQuestion(r)?"Next question →":"Next: Fast Money →";
+  else btn.textContent="Next: reveal correct answer";
+}
+function openAnswerKey(){
+  state.answerKey=true;renderAnswerKey();
+  var panel=$("answerKeyPanel");if(panel)panel.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+$("hostNextBtn").addEventListener("click",function(){
+  var r=state.round;if(!r)return;
+  if(r.phase==="done"){$("nextRoundBtn").click();return;}
+  if(r.phase==="choice"){resolveChoice(false);return;}
+  if(r.phase==="faceoff"&&r.faceoff.turn<0){
+    $("faceoffPanel").scrollIntoView({block:"center",behavior:"smooth"});
+    $("buzzTeam0").focus();return;
+  }
+  openAnswerKey();
+});
+$("undoActionBtn").addEventListener("click",undoLastTap);
+$("resetRoundBtn").addEventListener("click",function(){
+  var r=state.round;if(!r)return;
+  if(!confirm("Reset this round only? Scores from earlier rounds stay. This question starts again at the face-off."))return;
+  if(r.phase==="done"&&r.winner>=0)state.teams[r.winner].score=Math.max(0,state.teams[r.winner].score-r.finalPot);
+  delete state.played[r.catIdx+"-"+r.qIdx];
+  hostHistory=[];startRound(r.catIdx,r.qIdx);renderCategories();scheduleSync();
+});
+$("resetGameBoardBtn").addEventListener("click",function(){
+  if(!confirm("Reset the WHOLE game? All scores, played rounds and Fast Money will be cleared."))return;
+  hostHistory=[];$("resetBtn").dataset.confirmed="1";$("resetBtn").click();show("viewLobby");
+});
+function renderTvLight(){
+  var lights=[$("tvLightLobby"),$("tvLightBoard")];
+  var text="TV not connected",cls="bad";
+  if(typeof sync!=="undefined"&&sync.room){
+    var seen=sync.tvSeen&&Date.now()-sync.tvSeen<12000;
+    if(!sync.joined){text="TV room "+sync.room+" · reconnecting";cls="warn";}
+    else if(seen&&sync.tvRoom===sync.room){text="TV connected · room "+sync.room+" matches · sound "+(sync.tvSound?"on":"tap TV for sound");cls=sync.tvSound?"ok":"warn";}
+    else{text="Room "+sync.room+" live · waiting for TV to join";cls="warn";}
+  }
+  lights.forEach(function(el){if(!el)return;el.className="tv-light "+cls;el.lastElementChild.textContent=text;});
+}
+setInterval(renderTvLight,2000);
 function renderFaceoff(){
   var r=state.round, p=$("faceoffPanel");
   var face=!!r&&r.phase==="faceoff", choice=!!r&&r.phase==="choice";
@@ -2158,6 +2267,7 @@ function renderFaceoff(){
 function beginBuzz(team){
   var r=state.round;
   if(!r||r.phase!=="faceoff"||r.faceoff.turn>=0||(team!==0&&team!==1))return;
+  snapshotHost(teamName(team)+" buzz");
   r.faceoff.turn=team;r.faceoff.firstTeam=team;
   emitCue("faceoffPress");
   renderBoard();renderStatus();
@@ -2180,6 +2290,7 @@ function judgeFaceoff(r,idx){
 }
 function resolveChoice(pass){
   var r=state.round;if(!r||r.phase!=="choice")return;
+  snapshotHost(pass?"pass":"play");
   if(pass)r.controlling=1-r.controlling;
   r.phase="play";
   if(r.revealed.size===r.answers.length){awardRound(r.controlling,"sweep");return;}
@@ -2208,11 +2319,12 @@ function renderAnswerKey(){
     var row=document.createElement("button");
     row.type="button";
     row.className="answer-key-row"+(rev?" revealed":"");
-    row.disabled=rev || !canReveal(r);
+    var undoable=rev&&hostHistory.length&&hostHistory[hostHistory.length-1].idx===idx;
+    row.disabled=(rev&&!undoable) || (!rev&&!canReveal(r));
     var pts=state.multiplier>1 ? (a[1]+" × "+state.multiplier+" = "+(a[1]*state.multiplier)) : a[1];
     row.setAttribute("aria-label", rev ? ("Answer "+(idx+1)+" revealed: "+a[0]+", "+a[1]+" points") : ("Reveal answer "+(idx+1)+": "+a[0]+", "+a[1]+" points"));
-    row.innerHTML='<span class="ak-rank">'+(idx+1)+'</span><span class="ak-ans">'+esc(a[0])+(rev?' ✓':'')+'</span><span class="ak-pts">'+pts+' pts</span>';
-    row.addEventListener("click",function(){ revealAnswer(idx); });
+    row.innerHTML='<span class="ak-rank">'+(idx+1)+'</span><span class="ak-ans">'+esc(a[0])+(rev?(undoable?' ✓ · tap to undo':' ✓'):'')+'</span><span class="ak-pts">'+pts+' pts</span>';
+    row.addEventListener("click",function(){ if(undoable)undoLastTap(); else revealAnswer(idx); });
     list.appendChild(row);
   });
 }
@@ -2250,6 +2362,7 @@ function renderBoard(){
   $("awardBtn1").textContent="Award pot to "+teamName(1);
   renderScoreboard();
   renderAnswerKey();
+  renderHostNext();renderTvLight();
   fitAnswerText();
 }
 
@@ -2328,6 +2441,7 @@ function animateReveals(indices){
 function revealAnswer(idx,btn){
   var r=state.round;
   if(!canReveal(r)||!Number.isInteger(idx)||idx<0||idx>=r.answers.length||r.revealed.has(idx))return;
+  snapshotHost("reveal #"+(idx+1),idx);
   r.revealed.add(idx);
   ding();
   if(r.suddenDeath&&r.phase==="faceoff"){
@@ -2385,6 +2499,7 @@ function registerStrike(count){
 function recordMiss(){
   var r=state.round;
   if(!canReveal(r))return;
+  snapshotHost(r.phase==="steal"?"steal miss":r.phase==="faceoff"?"face-off miss":"strike");
   if(r.phase==="faceoff"){
     registerStrike(1);
     judgeFaceoff(r,null);
@@ -2915,7 +3030,7 @@ document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden")saveGameState();
   if(document.visibilityState==="visible"){
     if(sync.mode==="host")broadcastState();
-    else if(sync.room)syncSend("hello",{kind:"hello"});
+    else if(sync.room)syncSend("hello",{kind:"hello",room:sync.room,sound:!!(state.sound&&state.music)});
     if(window.audioCtx&&audioCtx.state==="suspended")audioCtx.resume().catch(function(){});
   }
 });
@@ -2940,20 +3055,22 @@ function connectSync(){
       sync.joined=m.payload&&m.payload.status==="ok";
       if(sync.joined){
         sync.reconnectDelay=2500;
-        if(sync.mode==="host"){ $("tvStatus").textContent="Room live. On the TV, go to germanplusai.com/tv and enter the code."; broadcastState(); }
-        else syncSend("hello",{kind:"hello"});
+        if(sync.mode==="host"){ $("tvStatus").textContent="Room live. On the TV, go to germanplusai.com/tv and enter the code."; renderTvLight(); broadcastState(); }
+        else syncSend("hello",{kind:"hello",room:sync.room,sound:!!(state.sound&&state.music)});
       }
       return;
     }
     if(m.event!=="broadcast"||!m.payload)return;
     var data=m.payload.payload;
-    if(sync.mode==="host"&&m.payload.event==="hello"){ broadcastState(); }
+    if(sync.mode==="host"&&m.payload.event==="hello"){
+      sync.tvSeen=Date.now();sync.tvRoom=data&&data.room;sync.tvSound=!!(data&&data.sound);renderTvLight();broadcastState();
+    }
     if(sync.mode==="display"&&m.payload.event==="state"){ applyDisplayState(data); }
   };
   ws.onerror=function(){ sync.lastError="websocket error"; };
   ws.onclose=function(ev){ sync.joined=false; sync.lastError="closed "+ev.code+" "+(ev.reason||"");
     clearInterval(sync.heartbeat);
-    if(sync.mode==="host")$("tvStatus").textContent="Reconnecting… ("+sync.lastError+")";
+    if(sync.mode==="host"){$("tvStatus").textContent="Reconnecting… ("+sync.lastError+")";renderTvLight();}
     sync.reconnectDelay=Math.min(15000,(sync.reconnectDelay||2500)*1.6);
     setTimeout(function(){ if(sync.room&&sync.ws===ws)connectSync(); },sync.reconnectDelay); };
   clearInterval(sync.heartbeat);
@@ -3046,6 +3163,7 @@ function activateTvRoom(code){
   $("tvRoomCode").textContent=sync.room;
   var link=displayLink();
   $("tvDisplayLink").textContent=link; $("tvDisplayLink").classList.remove("hidden");
+  sync.tvSeen=0;sync.tvRoom="";sync.tvSound=false;renderTvLight();
   $("tvStatus").textContent="Connecting to your TV room…";
   $("startTvBtn").textContent="Start new TV room";
   connectSync();
@@ -3097,7 +3215,7 @@ setMultiplier(1);
     $("fmQuestions").innerHTML="";
     show("viewDisplayWaiting");
     connectSync();
-    setInterval(function(){ if(!sync.gotState)syncSend("hello",{kind:"hello"}); },4000);
+    setInterval(function(){ syncSend("hello",{kind:"hello",room:sync.room,sound:!!(state.sound&&state.music)}); },4000);
   } else {
     try{
       var savedPlayers=localStorage.getItem("ff-players-per-team");
