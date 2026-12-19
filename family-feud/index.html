@@ -1300,7 +1300,7 @@ function animateNumber(el, to, key){
   var from = slot.shown;
   slot.target = to;
   if (slot.raf) cancelAnimationFrame(slot.raf);
-  if (reducedMotion || from === to){ slot.shown = to; el.textContent = to; return; }
+  if (reducedMotion || from === to || to===0){ slot.shown = to; el.textContent = to; slot.raf=null; return; }
   var start = null, dur = Math.min(420, 180 + Math.abs(to - from) * 2);
   function step(ts){
     if (!start) start = ts;
@@ -1789,7 +1789,7 @@ var GameAudio=(function(){
   function stopAll(){
     Object.keys(CUES).forEach(stopCue);
     countdownState.playing=false;
-    stopMusic();
+    stopMusic();refreshStatus();
   }
   function setVolume(channel,value){
     settings[channel]=Math.max(0,Math.min(1,value)); save(); applyVolumes();
