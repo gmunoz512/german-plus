@@ -109,6 +109,13 @@
   .score-adjust span{font-weight:700;color:var(--muted);font-size:.9rem}
   .adj-btn{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--panel2);color:#fff;font-size:1.3rem;font-weight:800;line-height:1}
   .score-adjust b{font-family:"Bebas Neue",sans-serif;font-size:1.8rem;min-width:44px;text-align:center;color:var(--gold)}
+  .players-card{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;margin-bottom:14px}
+  .players-card h3{margin:0;font-size:1.05rem}
+  .players-card p{margin:4px 0 0;color:var(--muted);font-weight:600;font-size:.92rem}
+  .players-stepper{display:flex;align-items:center;gap:12px}
+  .players-stepper b{font-family:"Bebas Neue",sans-serif;font-size:2.4rem;min-width:52px;text-align:center;color:var(--gold);line-height:1}
+  .players-stepper .adj-btn{width:52px;height:52px;font-size:1.6rem}
+  .players-stepper .adj-btn:disabled{opacity:.35}
 
   /* How to play */
   .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -696,8 +703,10 @@ body.display-mode .timer-card .seg,body.presentation .timer-card .seg,
 body.display-mode .timer-card .hc-row,body.presentation .timer-card .hc-row,
 body.display-mode .timer-card .hc-note,body.presentation .timer-card .hc-note,
 body.display-mode .score-adjust,body.presentation .score-adjust,
-body.display-mode #viewEditor,body.presentation #viewEditor{display:none!important}
+body.display-mode #viewEditor,body.presentation #viewEditor,
+body.display-mode #playersCard,body.display-mode #resetBtn,body.display-mode #openFastBtn{display:none!important}
 body.display-mode .tile,body.presentation .tile{pointer-events:none}
+body.display-mode .team-card input,body.display-mode .q-btn{pointer-events:none}
 #exitPresentation{display:none;position:fixed;right:14px;bottom:14px;z-index:80;opacity:.35}
 #exitPresentation:hover,#exitPresentation:focus{opacity:1}
 body.presentation #exitPresentation{display:block}
@@ -745,9 +754,9 @@ body.presentation #exitPresentation{display:block}
     <div class="hero">
       <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <h1>FAMILY <span class="gold">FEUD</span></h1>
-      <p class="sub">Game night edition. Sixteen players, two teams of eight, one host with all the power. Survey says, somebody is getting embarrassed.</p>
+      <p class="sub" id="heroSub">Game night edition. 16 players, two teams of 8, one host with all the power. Survey says, somebody is getting embarrassed.</p>
       <div class="badges">
-        <span class="badge">2 teams of 8</span>
+        <span class="badge" id="playersBadge">2 teams of 8</span>
         <span class="badge">6 categories</span>
         <span class="badge">12 rounds on deck</span>
         <span class="badge">Fast Money finale</span>
@@ -756,12 +765,23 @@ body.presentation #exitPresentation{display:block}
 
     <section aria-labelledby="teamsH">
       <h2 id="teamsH">Name your teams</h2>
-      <p class="lede">Split the 16 players into two teams of eight. Rename them something disrespectful, then adjust scores here if the host messes up. It happens.</p>
+      <p class="lede" id="teamsLede">Split the 16 players into two teams of 8. Rename them something disrespectful, then adjust scores here if the host messes up. It happens.</p>
+      <div class="card players-card" id="playersCard">
+        <div>
+          <h3>Players per team</h3>
+          <p id="playersTotal">16 players total. Edit here on the host phone, the TV updates live.</p>
+        </div>
+        <div class="players-stepper">
+          <button class="adj-btn" data-players="-1" aria-label="One fewer player per team">−</button>
+          <b id="playersPerTeamVal">8</b>
+          <button class="adj-btn" data-players="1" aria-label="One more player per team">+</button>
+        </div>
+      </div>
       <div class="teams">
         <div class="card team-card">
           <label for="teamName0">Team one</label>
           <input type="text" id="teamName0" value="Los Primos" maxlength="24" autocomplete="off">
-          <p class="note">Eight players. Captain answers the face-off.</p>
+          <p class="note team-note">8 players. Captain answers the face-off.</p>
           <div class="score-adjust">
             <span>Score</span>
             <button class="adj-btn" data-adj="0,-10" aria-label="Subtract 10 from team one">−</button>
@@ -772,7 +792,7 @@ body.presentation #exitPresentation{display:block}
         <div class="card team-card">
           <label for="teamName1">Team two</label>
           <input type="text" id="teamName1" value="Team No Sleep" maxlength="24" autocomplete="off">
-          <p class="note">Eight players. Captain answers the face-off.</p>
+          <p class="note team-note">8 players. Captain answers the face-off.</p>
           <div class="score-adjust">
             <span>Score</span>
             <button class="adj-btn" data-adj="1,-10" aria-label="Subtract 10 from team two">−</button>
@@ -1137,6 +1157,7 @@ var FAST_MONEY = [
 /* ================= State ================= */
 var state = {
   teams:[{name:"Los Primos",score:0},{name:"Team No Sleep",score:0}],
+  playersPerTeam:8,
   multiplier:1,
   sound:true,
   music:true,
@@ -1154,6 +1175,28 @@ for (var p=0;p<2;p++){ for (var i=0;i<5;i++){ state.fmAnswers[p].push({text:"",p
 
 function $(id){ return document.getElementById(id); }
 function teamName(i){ return state.teams[i].name || ("Team "+(i+1)); }
+function clampPlayers(n){ n=parseInt(n,10); if(isNaN(n))n=8; return Math.max(1,Math.min(20,n)); }
+function renderPlayers(){
+  var n=clampPlayers(state.playersPerTeam), total=n*2;
+  state.playersPerTeam=n;
+  $("heroSub").textContent="Game night edition. "+total+" players, two teams of "+n+", one host with all the power. Survey says, somebody is getting embarrassed.";
+  $("playersBadge").textContent="2 teams of "+n;
+  $("teamsLede").textContent="Split the "+total+" players into two teams of "+n+". Rename them something disrespectful, then adjust scores here if the host messes up. It happens.";
+  $("playersTotal").textContent=total+" players total. Edit here on the host phone, the TV updates live.";
+  $("playersPerTeamVal").textContent=n;
+  document.querySelectorAll(".team-note").forEach(function(el){
+    el.textContent=n+(n===1?" player":" players")+". Captain answers the face-off.";
+  });
+  document.querySelectorAll("[data-players]").forEach(function(b){
+    var d=parseInt(b.dataset.players,10);
+    b.disabled=(d<0&&n<=1)||(d>0&&n>=20);
+  });
+}
+function setPlayersPerTeam(n){
+  state.playersPerTeam=clampPlayers(n);
+  try{localStorage.setItem("ff-players-per-team",String(state.playersPerTeam));}catch(e){}
+  renderPlayers();
+}
 function multLabel(m){ return m===1?"Single points":(m===2?"Double points":"Triple points"); }
 var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1442,9 +1485,16 @@ updateMusicButtons();
 /* Browsers need a tap before audio: first interaction starts the theme. */
 document.addEventListener("pointerdown",function(){startMusic();},{once:false});
 
+document.querySelectorAll("[data-players]").forEach(function(b){
+  b.addEventListener("click",function(){
+    setPlayersPerTeam(state.playersPerTeam+parseInt(b.dataset.players,10));
+    scheduleSync();
+  });
+});
 [0,1].forEach(function(i){
   $("teamName"+i).addEventListener("input",function(){
     state.teams[i].name=this.value.trim()||("Team "+(i+1));
+    try{localStorage.setItem("ff-team-names",JSON.stringify([state.teams[0].name,state.teams[1].name]));}catch(e){}
     renderScoreboard(); renderControlSeg();
   });
 });
@@ -2039,7 +2089,7 @@ function syncPayload(){
     });
   });
   return {kind:"state",view:currentView==="viewEditor"?"viewLobby":currentView,
-    teams:state.teams,multiplier:state.multiplier,music:state.music,sound:state.sound,round:round,
+    teams:state.teams,playersPerTeam:state.playersPerTeam,multiplier:state.multiplier,music:state.music,sound:state.sound,round:round,
     status:$("statusBar")?$("statusBar").textContent:"",
     fm:{player:state.fmPlayer,answers:fmAnswers,shown:fmShown.slice(),time:state.fmTime.slice()}};
 }
@@ -2090,6 +2140,9 @@ function applyDisplayState(d){
   if(!d||d.kind!=="state")return;
   sync.gotState=true;
   state.teams=d.teams; state.multiplier=d.multiplier||1;
+  if(d.playersPerTeam){ state.playersPerTeam=clampPlayers(d.playersPerTeam); renderPlayers(); }
+  if(d.teams&&d.teams[0])$("teamName0").value=d.teams[0].name||"";
+  if(d.teams&&d.teams[1])$("teamName1").value=d.teams[1].name||"";
   if(typeof d.music==="boolean"){state.music=d.music;updateMusicButtons();}
   if(typeof d.sound==="boolean")state.sound=d.sound;
   if(state.music&&state.sound)startMusic(); else stopMusic();
@@ -2114,18 +2167,20 @@ function applyDisplayState(d){
   if(d.view==="viewFast"){renderFmTv();renderTimer();}
   renderScoreboard();
 }
-function startTvRoom(){
+function activateTvRoom(code){
   sync.mode="host";
-  sync.room=roomCode();
+  sync.room=code;
   try{localStorage.setItem("ff-tv-room",sync.room);}catch(e){}
   $("tvRoomInfo").classList.remove("hidden");
   $("tvRoomCode").textContent=sync.room;
   var link=displayLink();
   $("tvDisplayLink").textContent=link; $("tvDisplayLink").classList.remove("hidden");
-  $("tvStatus").textContent="Connecting…";
+  $("tvStatus").textContent="Connecting to your TV room…";
+  $("startTvBtn").textContent="Start new TV room";
   connectSync();
   clearInterval(sync.timer); sync.timer=setInterval(broadcastState,3000);
 }
+function startTvRoom(){ activateTvRoom(roomCode()); }
 $("startTvBtn").addEventListener("click",startTvRoom);
 $("copyTvLinkBtn").addEventListener("click",function(){
   var link=displayLink();
@@ -2144,7 +2199,7 @@ $("presentationBtn").addEventListener("click",function(){setPresentation(true);}
 $("presentationBtn2").addEventListener("click",function(){setPresentation(true);});
 $("exitPresentation").addEventListener("click",function(){setPresentation(false);});
 /* Broadcast after host changes: wrap the main renderers */
-["renderBoard","renderStatus","renderScoreboard","renderFmTv","renderTimer","renderCategories"].forEach(function(name){
+["renderBoard","renderStatus","renderScoreboard","renderFmTv","renderTimer","renderCategories","renderPlayers"].forEach(function(name){
   var orig=window[name];
   if(typeof orig==="function"){window[name]=function(){var out=orig.apply(this,arguments);scheduleSync();return out;};}
 });
@@ -2153,6 +2208,7 @@ var _show=show; show=function(v){_show(v);scheduleSync();};
 /* ================= Init ================= */
 buildBulbs();
 renderCategories();
+renderPlayers();
 renderScoreboard();
 setMultiplier(1);
 (function(){
@@ -2161,14 +2217,25 @@ setMultiplier(1);
   if(display){
     sync.mode="display"; sync.room=display; state.peek=false; state.answerKey=false;
     document.body.classList.add("display-mode");
+    $("teamName0").readOnly=true; $("teamName1").readOnly=true;
     $("waitingRoomCode").textContent=display;
     $("fmQuestions").innerHTML="";
     show("viewDisplayWaiting");
     connectSync();
     setInterval(function(){ if(!sync.gotState)syncSend("hello",{kind:"hello"}); },4000);
   } else {
+    try{
+      var savedPlayers=localStorage.getItem("ff-players-per-team");
+      if(savedPlayers){ state.playersPerTeam=clampPlayers(savedPlayers); renderPlayers(); }
+      var savedNames=JSON.parse(localStorage.getItem("ff-team-names")||"null");
+      if(savedNames&&savedNames[0]&&savedNames[1]){
+        state.teams[0].name=savedNames[0]; state.teams[1].name=savedNames[1];
+        $("teamName0").value=savedNames[0]; $("teamName1").value=savedNames[1];
+        renderScoreboard(); renderControlSeg();
+      }
+    }catch(e){}
     var saved=""; try{saved=localStorage.getItem("ff-tv-room")||"";}catch(e){}
-    if(saved){ sync.room=saved; }
+    if(saved){ activateTvRoom(saved); }
   }
 })();
 </script>
