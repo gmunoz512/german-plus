@@ -633,10 +633,16 @@ body.in-board .scorebar{display:none}
 .side-pod .pod-name{min-height:0;display:block;text-align:center;font:800 clamp(.58rem,1.15vw,.9rem)/1.15 Barlow,Arial,sans-serif;overflow-wrap:anywhere;margin:0 0 5px;color:#ffe6bd}
 .side-pod .pod-score{margin:0;padding:3px 0;border:2px solid #28213b;border-radius:3px;background:var(--screen);font:900 clamp(1.6rem,4vw,3.1rem)/1 var(--display);color:#fff;text-shadow:0 2px 3px #0008}
 .side-pod.active{box-shadow:0 0 0 3px #8f5a2e,0 0 15px #ffcb73aa}.side-pod.active .pod-name{color:#fff}
-.strikes{gap:6px;margin:12px auto 0}.x-slot{width:31px;height:31px;min-width:31px;border-radius:4px;font:900 1.5rem/1 var(--display);border:1px solid #7c6d60;background:#100e17}.x-slot.hit{color:#f34848;background:#31090d;border:2px solid #fa6666;box-shadow:none;text-shadow:1px 2px #000;animation:none}
-.x-flash{position:absolute;inset:0;background:none;opacity:0;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.5vw,20px);z-index:10;transition:opacity .08s;filter:drop-shadow(0 7px 6px #000b)}
-.x-flash .big-x{display:grid;place-items:center;width:clamp(75px,22vw,270px);aspect-ratio:1;border:clamp(5px,1vw,13px) solid #d82829;border-radius:12%;background:#24080c;box-shadow:inset 0 0 0 2px #ffb9a7,0 0 0 3px #641012,inset 0 0 15px #f22a27a0;line-height:.8;font:900 clamp(64px,19vw,236px)/.8 Arial,sans-serif;color:#f02a2c;text-shadow:0 3px 0 #8c0f13,0 -1px 0 #ffb6a3,3px 3px 3px #000;overflow:hidden}
-.x-flash.show .big-x{animation:tvStrike .2s ease-out both}@keyframes tvStrike{from{transform:scale(1.16);opacity:0}to{transform:scale(1);opacity:1}}
+.strikes{gap:6px;margin:12px auto 0}.x-slot{width:31px;height:31px;min-width:31px;border-radius:4px;font:900 1.5rem/1 var(--display);border:1px solid #7c6d60;background:#100e17}.x-slot.hit{color:#ff4a4a;background:radial-gradient(ellipse at 50% 36%,#420b12,#170308 75%);border:2px solid #e8262d;box-shadow:inset 0 1px 1px #ffb9a7,0 0 14px rgba(232,38,45,.55);text-shadow:0 2px 2px #000,0 0 8px rgba(255,42,42,.7);animation:none}
+/* Strike X: dimensional red frame, dark inset panel, beveled glossy X.
+   Art direction: studio light from upper left, material depth, no flat glyph. */
+.x-flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(10,0,4,.38) 100%);opacity:0;display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.6vw,22px);z-index:10;transition:opacity .08s}
+.x-flash .big-x{position:relative;width:clamp(78px,22vw,272px);aspect-ratio:1;border-radius:9%;padding:8.5%;box-sizing:border-box;background:linear-gradient(145deg,#ff7a66 0%,#e8262d 30%,#8f0d18 64%,#c4161f 100%);box-shadow:inset 0 2px 2px #ffd9c9,inset 0 -7px 12px rgba(60,0,6,.85),inset 4px 0 8px rgba(255,150,130,.45),inset -4px 0 8px rgba(70,0,8,.55),0 20px 36px rgba(0,0,0,.65),0 0 46px rgba(232,38,45,.4)}
+.x-flash .big-x::before{content:"";position:absolute;inset:7%;border-radius:6%;background:radial-gradient(ellipse at 50% 36%,#420b12 0%,#1c0408 58%,#0d0205 100%);box-shadow:inset 0 0 0 2px rgba(255,157,138,.85),inset 0 12px 26px rgba(0,0,0,.9),inset 0 -5px 12px rgba(232,38,45,.28)}
+.x-flash .big-x::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 16%,rgba(255,255,255,.22) 38%,rgba(255,255,255,.05) 48%,transparent 60%);z-index:2;pointer-events:none}
+.x-flash .big-x svg{position:relative;z-index:1;width:100%;height:100%;display:block;filter:drop-shadow(0 6px 3px rgba(0,0,0,.65)) drop-shadow(0 0 13px rgba(255,42,42,.45))}
+.x-flash.show .big-x{animation:tvStrike .36s cubic-bezier(.16,1.25,.3,1) both}
+@keyframes tvStrike{0%{transform:scale(1.5);opacity:0}52%{transform:scale(.955);opacity:1}74%{transform:scale(1.035)}100%{transform:scale(1);opacity:1}}
 .board-stage.shake{animation:none}
 .host-controls{margin:12px auto 0;max-width:1120px;background:#0c1627;border:1px solid #94754e;border-radius:8px 8px 0 0;padding:8px 12px;gap:7px 12px;box-shadow:0 -4px 15px #0007}
 .host-controls .strike-btn{border-radius:5px;padding:6px 17px;min-height:44px;font-size:1.2rem}.host-controls .hc-row{gap:6px}.host-controls .seg{border-radius:5px}.host-controls .seg button{border-radius:3px;padding:6px 12px}.host-controls .ghost-btn,.host-controls .award-btn,.host-controls .big-btn{border-radius:5px;padding:8px 12px;font-size:.85rem;min-height:44px}
@@ -720,6 +726,12 @@ body.presentation #exitPresentation{display:block}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="xFace" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ff8a70"/><stop offset=".32" stop-color="#f52b2e"/>
+<stop offset=".68" stop-color="#c40f1c"/><stop offset="1" stop-color="#8f0d18"/>
+</linearGradient>
+</defs></svg>
 
 <header class="scorebar" aria-label="Scoreboard">
   <div class="scorebar-in">
@@ -1268,10 +1280,10 @@ function beep(freq,dur,type,delay){
     o.start(t); o.stop(t+dur+.02);
   }catch(e){}
 }
-/* Original synthesized game-show theme loop (no copyrighted recording):
-   funky bass, brass-style stabs, drums and a bright riff, all WebAudio. */
+/* Synthesized show band theme loop (no copyrighted recording):
+   brass section, lead trumpet, funk bass, clav chops and tight drums. */
 var music={playing:false,timer:null,step:0,nextTime:0,started:false};
-var MUSIC_BPM=116, MUSIC_STEPS=64; /* 4 bars of 16ths */
+var MUSIC_BPM=126, MUSIC_STEPS=128; /* 8 bars of 16ths */
 function mf(midi){return 440*Math.pow(2,(midi-69)/12);}
 function musicNote(midi,t,dur,type,vol,detune){
   var o=audioCtx.createOscillator(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
@@ -1300,31 +1312,60 @@ function musicKick(t){
   g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+.16);
   o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+.18);
 }
+function brassHit(t,notes,dur,vol){
+  notes.forEach(function(n){
+    musicNote(n,t,dur,"sawtooth",vol,-7);
+    musicNote(n,t,dur,"sawtooth",vol,7);
+    musicNote(n-12,t,dur,"triangle",vol*.8,0);
+  });
+}
 function scheduleMusicStep(step,t){
   var bar=(step/16)|0, s=step%16;
-  /* Chords per bar: C, F, C, G (original progression) */
-  var roots=[36,41,36,43], chords=[[60,64,67],[60,65,69],[60,64,67],[59,62,67]];
+  /* Big band funk in D minor: Dm9, G13, Bb13, A7 turnaround.
+     Synthesized arrangement in the show band idiom, no recording. */
+  var roots=[38,38,43,38,38,46,45,38];
+  var chords=[
+    [62,65,69,76],[62,65,69,76],[62,65,71,76],[62,65,69,76],
+    [62,65,69,76],[62,65,70,76],[61,64,67,73],[62,65,69,74]
+  ];
   var root=roots[bar], chord=chords[bar];
-  /* Drums */
-  if(s%4===0||s===10) musicKick(t);
-  if(s===4||s===12) musicNoise(t,.14,.20,1400,"bandpass"); /* snare */
-  if(s%2===0) musicNoise(t,.035,s%4===2?.075:.045,7500); /* hats */
-  if(s===14) musicNoise(t,.05,.05,7500);
-  /* Funk bass line */
-  var bassPat={0:0,3:0,6:12,8:0,11:7,14:10};
-  if(bassPat[s]!==undefined) musicNote(root+bassPat[s],t,.20,"triangle",.34);
-  if(s===0) musicNote(root-0,t,.24,"sine",.20);
-  /* Brass stabs on syncopated hits */
-  if(s===0||s===7||s===8||(bar===3&&s===14)){
-    var dur=(s===0?.30:.16);
-    chord.forEach(function(n){musicNote(n,t,dur,"sawtooth",.055,-6);musicNote(n,t,dur,"sawtooth",.055,6);});
+  /* Tight kit: kick, snare plus clap, hats, open hat pickup */
+  if(s===0||s===8||s===10) musicKick(t);
+  if(s===4||s===12){ musicNoise(t,.13,.22,1500,"bandpass"); musicNoise(t,.09,.10,2600,"bandpass"); }
+  if(s%2===0) musicNoise(t,.03,s%4===2?.07:.04,8200);
+  if(s===14) musicNoise(t,.16,.055,7600);
+  if(bar===7&&s===15) musicNoise(t,.22,.09,9000);
+  /* Syncopated funk bass, octave pops */
+  var bassPat={0:0,3:0,6:12,8:0,10:10,11:12,14:7};
+  if(bassPat[s]!==undefined){
+    musicNote(root+bassPat[s],t,.19,"triangle",.36);
+    musicNote(root+bassPat[s],t,.11,"sawtooth",.10);
   }
-  /* Bright original riff */
-  var riff={0:72,2:76,4:79,6:76,8:81,10:79,12:76,14:74};
-  if(bar===3) riff={0:74,2:79,4:83,6:79,8:81,10:79,12:76,14:72};
-  if(riff[s]!==undefined) musicNote(riff[s],t,.17,"square",.045);
-  /* Sparkle arpeggio in bars 2 and 4 */
-  if((bar===1||bar===3)&&s%4===2) musicNote(chord[(s/4|0)%3]+12,t,.14,"triangle",.05);
+  /* Clavinet style chord chops in the gaps */
+  if(s===2||s===7||s===15){
+    chord.slice(1).forEach(function(n){ musicNote(n+12,t,.07,"square",.022); });
+  }
+  /* Brass section hits, call and response */
+  if(s===0) brassHit(t,chord,.34,.050);
+  if(s===6) brassHit(t,chord,.16,.042);
+  if(s===8) brassHit(t,chord,.20,.046);
+  if(bar%2===1&&s===11) brassHit(t,chord,.14,.040);
+  if(bar===7&&s===14) brassHit(t,[62,66,69,74,78],.42,.058);
+  /* Lead trumpet line over the top */
+  var lead=[
+    {0:74,3:77,6:81,8:79,11:77,14:74},
+    {0:72,3:74,6:77,8:76,11:74},
+    {0:76,3:79,6:83,8:81,11:79,14:76},
+    {0:74,3:77,6:81,8:86,11:81,14:77},
+    {0:74,3:77,6:81,8:79,11:77,14:74},
+    {0:75,3:79,6:82,8:81,11:79,14:75},
+    {0:73,3:76,6:79,8:81,11:85,14:81},
+    {0:86,6:81,8:79,11:77,14:74}
+  ][bar];
+  if(lead[s]!==undefined){
+    musicNote(lead[s],t,s===0?.30:.19,"sawtooth",.075,-4);
+    musicNote(lead[s],t,s===0?.30:.19,"square",.028,4);
+  }
 }
 function musicScheduler(){
   if(!music.playing)return;
@@ -1364,8 +1405,44 @@ function toggleMusic(){
   if(state.music)startMusic(); else stopMusic();
   scheduleSync();
 }
-function ding(){ beep(880,.22,"sine",0); beep(1318,.3,"sine",.09); }
-function buzz(){ beep(150,.55,"sawtooth",0); beep(140,.55,"sawtooth",.02); }
+function ding(){
+  /* Bright reveal bell */
+  beep(1568,.5,"sine",0); beep(2093,.42,"sine",.01); beep(2637,.3,"sine",.02);
+}
+function buzz(){
+  /* Show strike buzzer: harsh dissonant electronic buzz with bite,
+     music ducks underneath it like a broadcast mix. */
+  if(!state.sound) return;
+  try{
+    ensureAudio();
+    var t=audioCtx.currentTime, dur=.78;
+    if(music.playing&&musicGain){
+      musicGain.gain.cancelScheduledValues(t);
+      musicGain.gain.setTargetAtTime(.10,t,.02);
+      musicGain.gain.setTargetAtTime(.55,t+dur,.12);
+    }
+    var shaper=audioCtx.createWaveShaper();
+    var curve=new Float32Array(256);
+    for(var i=0;i<256;i++){ var x=i/128-1; curve[i]=Math.tanh(3.2*x); }
+    shaper.curve=curve;
+    var bp=audioCtx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=720; bp.Q.value=.55;
+    var g=audioCtx.createGain();
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(.42,t+.012);
+    g.gain.setValueAtTime(.42,t+dur-.09);
+    g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    shaper.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+    [185,196,92.5].forEach(function(freq,idx){
+      var o=audioCtx.createOscillator();
+      o.type=idx===2?"square":"sawtooth";
+      o.frequency.setValueAtTime(freq,t);
+      o.frequency.exponentialRampToValueAtTime(freq*.94,t+dur);
+      var og=audioCtx.createGain(); og.gain.value=idx===2?.55:1;
+      o.connect(og); og.connect(shaper);
+      o.start(t); o.stop(t+dur+.03);
+    });
+  }catch(e){}
+}
 function fanfare(){ [523,659,784,1046].forEach(function(f,i){ beep(f,.32,"triangle",i*.13); }); }
 
 /* ================= Scoreboard ================= */
@@ -1713,7 +1790,12 @@ var strikeHide;
 function flashX(count){
   var f=$("xFlash"); clearTimeout(strikeHide);
   f.classList.remove("show"); f.innerHTML="";
-  for(var n=0;n<(count||1);n++){var x=document.createElement("div");x.className="big-x";x.textContent="X";f.appendChild(x);}
+  for(var n=0;n<(count||1);n++){
+    var x=document.createElement("div"); x.className="big-x";
+    x.style.animationDelay=(n*95)+"ms";
+    x.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="16,12 37,12 50,31 63,12 84,12 62,50 84,88 63,88 50,69 37,88 16,88 38,50" fill="url(#xFace)" stroke="#6d050d" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+    f.appendChild(x);
+  }
   void f.offsetWidth; f.classList.add("show");
   strikeHide=setTimeout(function(){ f.classList.remove("show"); },1050);
 }
@@ -2138,6 +2220,7 @@ function connectSync(){
 }
 function applyDisplayState(d){
   if(!d||d.kind!=="state")return;
+  var firstState=!sync.gotState;
   sync.gotState=true;
   state.teams=d.teams; state.multiplier=d.multiplier||1;
   if(d.playersPerTeam){ state.playersPerTeam=clampPlayers(d.playersPerTeam); renderPlayers(); }
@@ -2157,8 +2240,8 @@ function applyDisplayState(d){
     $("boardCatLabel").textContent=d.round.category;
     $("questionText").textContent=d.round.question;
     $("questionSub").textContent="Top "+d.round.total+" answers on the board.";
-    if(d.round.strikes>sync.lastStrikes)flashX(d.round.strikes);
-    if(revealed.size>sync.lastRevealed)ding();
+    if(d.round.strikes>sync.lastStrikes){flashX(d.round.strikes);if(!firstState)buzz();}
+    if(revealed.size>sync.lastRevealed&&!firstState)ding();
     sync.lastStrikes=d.round.strikes; sync.lastRevealed=revealed.size;
   } else { state.round=null; sync.lastStrikes=0; sync.lastRevealed=0; }
   $("fmQuestions").innerHTML="";
