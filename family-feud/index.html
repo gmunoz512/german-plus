@@ -1598,11 +1598,11 @@ function fanfare(){ emitCue("roundWin"); emitCue("applause"); }
 var GameAudio=(function(){
   var CUES={
     correct:{label:"Correct answer, Yes Ding",trigger:"Answer tile reveals",file:"audio/effects/yes-ding.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.87,enabled:true,duck:true},
-    strike:{label:"Wrong answer buzzer",trigger:"Red X strike appears",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.86,enabled:true,duck:true},
+    strike:{label:"Track 7 · Wrong answer buzzer",trigger:"Red X strike appears",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.86,enabled:true,duck:true},
     reveal:{label:"Possible board reveal",trigger:"Provisional, round start / reveal all",file:"audio/effects/possible-board-reveal.mp3",channel:"sfx",gain:0.45,offset:0.02,duration:1.03,enabled:false,provisional:true},
-    countdown:{label:"Countdown with ending buzzer",trigger:"Fast Money clock, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:1.25,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
+    countdown:{label:"20s / 25s countdown (supplied recording, aligned)",trigger:"Fast Money clock 20s Player 1 / 25s Player 2, buzzer lands on zero",file:"audio/timers/countdown-with-ending-buzzer.mp3",channel:"sfx",gain:1.25,offset:0,duration:28.15,enabled:true,buzzerAt:27.15},
     countdownBed:{label:"Countdown bed (alternate)",trigger:"Provisional alternate timer bed, no ending buzzer",file:"audio/timers/countdown-bed.mp3",channel:"music",gain:3.0,offset:0,duration:17.52,enabled:false,provisional:true},
-    intro:{label:"Intro music",trigger:"Game start",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true,loop:true},
+    intro:{label:"Track 1 · Opening theme",trigger:"Game start",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true,loop:true},
     faceoff:{label:"Face-off cue",trigger:"Face-off starts",file:"audio/effects/faceoff.mp3",channel:"music",gain:0.9,offset:0,duration:5.8,enabled:true},
     faceoffPress:{label:"Face-off buzz-in",trigger:"First accepted buzz",file:"audio/effects/faceoff-press.mp3",channel:"sfx",gain:0.9,offset:0,duration:1.38,enabled:true,duck:true},
     duplicate:{label:"Duplicate answer",trigger:"Fast Money repeat answer",file:"audio/effects/duplicate.mp3",channel:"sfx",gain:1.0,offset:0,duration:0.48,enabled:true,duck:true},
@@ -1613,24 +1613,30 @@ var GameAudio=(function(){
     roundWin:{label:"Round victory",trigger:"Round awarded",file:"audio/music/round-win.mp3",channel:"music",gain:0.9,offset:0,duration:7.08,enabled:true},
     finalWin:{label:"Fast Money victory",trigger:"200 points reached",file:"audio/music/final-win.mp3",channel:"music",gain:0.9,offset:0,duration:10.25,enabled:true},
     transition:{label:"Player transition",trigger:"Between Fast Money players",file:"audio/music/transition.mp3",channel:"music",gain:0.9,offset:0,duration:12.42,enabled:true},
-    closing:{label:"Closing music",trigger:"Game ends",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true},
+    closing:{label:"Closing theme (mapped: selected opening track)",trigger:"Game ends / Fast Money done",file:"audio/music/intro.mp3",channel:"music",gain:0.9,offset:0,duration:29.0,enabled:true},
     fmDing:{label:"Fast Money ding",trigger:"Fast Money points revealed",file:"audio/effects/fm-ding.mp3",channel:"sfx",gain:1.2,offset:0,duration:2.52,enabled:true,duck:true},
-    introAlt:{label:"Alternate opening, Intro Theme",trigger:"Alternate opening music, audition",file:"audio/music/intro-alt.mp3",channel:"music",gain:0.9,offset:0,duration:28.05,enabled:false,provisional:true},
-    introAnnouncer:{label:"Intro with Announcer",trigger:"Opening ceremony, introducing teams",file:"audio/music/intro-announcer.mp3",channel:"music",gain:0.9,offset:0,duration:16.88,enabled:true},
-    strikeAlt:{label:"Alternate wrong answer, Incorrect Buzzer",trigger:"Alternate strike, audition",file:"audio/effects/strike-alt.mp3",channel:"sfx",gain:1.2,offset:1.18,duration:2.39,enabled:false,provisional:true},
-    strikePH:{label:"Alternate wrong answer, PH edition",trigger:"Alternate strike, audition",file:"audio/effects/strike-ph.mp3",channel:"sfx",gain:3.0,offset:0.65,duration:1.30,enabled:false,provisional:true}
+    introAlt:{label:"Track 2 · Opening theme",trigger:"Opening selector track 2",file:"audio/music/intro-alt.mp3",channel:"music",gain:0.9,offset:0,duration:28.05,enabled:false,provisional:true},
+    introAnnouncer:{label:"Track 3 · Opening with announcer",trigger:"Opening selector track 3, default introduction",file:"audio/music/intro-announcer.mp3",channel:"music",gain:0.9,offset:0,duration:16.88,enabled:true,loop:true},
+    strikeAlt:{label:"Track 9 · Wrong answer buzzer",trigger:"Buzzer selector track 9",file:"audio/effects/strike-alt.mp3",channel:"sfx",gain:1.2,offset:1.18,duration:2.39,enabled:true},
+    strikePH:{label:"Track 11 · Wrong answer buzzer (PH)",trigger:"Buzzer selector track 11",file:"audio/effects/strike-ph.mp3",channel:"sfx",gain:3.0,offset:0.65,duration:1.30,enabled:true},
+    clockAppear:{label:"Clock appearance (mapped: supplied buzz-in)",trigger:"Fast Money clock starts",file:"audio/effects/faceoff-press.mp3",channel:"sfx",gain:0.9,offset:0,duration:1.38,enabled:true,duck:true},
+    timerExpire:{label:"Timer expiration (mapped: selected supplied buzzer)",trigger:"Fast Money clock reaches zero",file:"audio/effects/wrong-buzzer-selected.mp3",channel:"sfx",gain:1.15,offset:0,duration:0.86,enabled:true,duck:true},
+    suddenDeath:{label:"Sudden Death (mapped: supplied suspense)",trigger:"Sudden Death begins",file:"audio/music/suspense.mp3",channel:"sfx",gain:1.35,offset:0,duration:15.9,enabled:true},
+    gameWinner:{label:"Overall game winner (mapped: supplied Fast Money win)",trigger:"Team reaches 300 / wins game",file:"audio/music/final-win.mp3",channel:"music",gain:0.9,offset:0,duration:10.25,enabled:true},
+    consolation:{label:"Fast Money under 200 consolation (mapped: supplied applause)",trigger:"Fast Money finishes under 200",file:"audio/effects/applause.mp3",channel:"audience",gain:0.8,offset:0,duration:6.46,enabled:true,duck:true},
+    finalIntro:{label:"Final Challenge intro (mapped: supplied transition)",trigger:"Fast Money opens",file:"audio/music/transition.mp3",channel:"music",gain:0.9,offset:0,duration:12.42,enabled:true}
   };
-  var defaults={master:0.95,music:0.35,sfx:0.95,voice:0.95,audience:0.95,muted:false,playback:"both",enabled:{},version:7};
+  var defaults={master:0.95,music:0.35,sfx:0.95,voice:0.95,audience:0.95,muted:false,playback:"both",opening:"introAnnouncer",buzzer:"strike",enabled:{},version:8};
   Object.keys(CUES).forEach(function(k){defaults.enabled[k]=!!CUES[k].enabled;});
   var settings=JSON.parse(JSON.stringify(defaults));
   try{
     var saved=JSON.parse(localStorage.getItem("ff-audio-settings")||"null");
     if(saved){Object.keys(defaults).forEach(function(k){if(saved[k]!==undefined)settings[k]=saved[k];});
       settings.enabled=Object.assign({},defaults.enabled,saved.enabled||{});
-      if(saved.version!==7){
-        settings.version=7;settings.music=Math.max(0.35,settings.music||0);settings.master=Math.max(0.95,settings.master||0);settings.sfx=Math.max(0.95,settings.sfx||0);settings.voice=Math.max(0.95,settings.voice||0);settings.audience=Math.max(0.95,settings.audience||0);
-        settings.muted=false;settings.playback="both";
-        ["correct","strike","countdown","intro","faceoff","faceoffPress","duplicate","surveySays","youSaid","suspense","applause","roundWin","finalWin","transition","closing","fmDing","introAnnouncer"].forEach(function(k){settings.enabled[k]=true;});
+      if(saved.version!==8){
+        settings.version=8;settings.music=Math.max(0.35,settings.music||0);settings.master=Math.max(0.95,settings.master||0);settings.sfx=Math.max(0.95,settings.sfx||0);settings.voice=Math.max(0.95,settings.voice||0);settings.audience=Math.max(0.95,settings.audience||0);
+        if(!settings.opening)settings.opening="introAnnouncer";if(!settings.buzzer)settings.buzzer="strike";
+        ["correct","strike","strikeAlt","strikePH","countdown","intro","introAlt","faceoff","faceoffPress","duplicate","surveySays","youSaid","suspense","applause","roundWin","finalWin","transition","closing","fmDing","introAnnouncer","clockAppear","timerExpire","suddenDeath","gameWinner","consolation","finalIntro"].forEach(function(k){settings.enabled[k]=true;});
         localStorage.setItem("ff-audio-settings",JSON.stringify(settings));
       }
     }
@@ -1764,7 +1770,14 @@ var GameAudio=(function(){
       });
     },1100);
   }
+  function resolveCue(name){
+    if(name==="intro"||name==="closing")return settings.opening||"introAnnouncer";
+    if(name==="strike"||name==="timerExpire")return settings.buzzer||"strike";
+    return name;
+  }
   function stopCue(name){
+    if(name==="intro"||name==="closing"){["intro","introAlt","introAnnouncer"].forEach(function(k){if(k!==name)stopCue(k);});}
+    name=resolveCue(name);
     pending[name]=(pending[name]||0)+1;
     var a=active[name];
     if(a){
@@ -1778,6 +1791,7 @@ var GameAudio=(function(){
   }
   function playCue(name,opts){
     opts=opts||{};
+    name=resolveCue(name);
     var cue=CUES[name];
     if(!cue||cue.missing||(!opts.force&&!settings.enabled[name]))return false;
     if(!opts.force&&(!shouldPlayHere()||!state.sound||settings.muted))return false;
@@ -1903,7 +1917,7 @@ var GameAudio=(function(){
     return false;
   }
   function stopAll(){
-    Object.keys(CUES).forEach(function(k){if(k!=="intro")stopCue(k);});
+    Object.keys(CUES).forEach(function(k){if(k!==resolveCue("intro"))stopCue(k);});
     countdownState.playing=false;
     refreshStatus();
   }
@@ -1913,9 +1927,11 @@ var GameAudio=(function(){
   function setMuted(m){settings.muted=!!m;save();applyVolumes();refreshStatus();}
   function setEnabled(name,on){settings.enabled[name]=!!on;save();if(!on)stopCue(name);}
   function setPlayback(mode){if(settings.playback!==mode){stopAll();settings.playback=mode;save();if(state.music)startMusic();}refreshStatus();}
+  function setOpening(name){if(!CUES[name])return;stopCue("intro");settings.opening=name;settings.enabled[name]=true;save();music.playing=false;if(state.music)startMusic();renderPanel();}
+  function setBuzzer(name){if(!CUES[name])return;settings.buzzer=name;settings.enabled[name]=true;save();renderPanel();}
   function applyRemote(remote){
     if(!remote)return;
-    ["master","music","sfx","voice","audience","muted","playback"].forEach(function(k){
+    ["master","music","sfx","voice","audience","muted","playback","opening","buzzer"].forEach(function(k){
       if(remote[k]!==undefined)settings[k]=remote[k];
     });
     if(remote.enabled)settings.enabled=Object.assign({},settings.enabled,remote.enabled);
@@ -1931,6 +1947,11 @@ var GameAudio=(function(){
           +(m==="host"?"This phone":m==="tv"?"TV only":"Both")+"</button>";
       }).join("")+"</span></div>";
     html+='<p class="hc-note">One device keeps the room from echoing. TV only needs one tap on the TV browser first so it can play sound.</p>';
+    html+='<div class="audio-row audio-head"><span>Opening track</span><span class="seg">'
+      +[["intro","1"],["introAlt","2"],["introAnnouncer","3 · announcer"]].map(function(p){return '<button data-opening="'+p[0]+'" class="'+(settings.opening===p[0]?"on":"")+'">'+p[1]+"</button>";}).join("")+"</span></div>";
+    html+='<div class="audio-row audio-head"><span>Strike buzzer</span><span class="seg">'
+      +[["strike","7"],["strikeAlt","9"],["strikePH","11 · PH"]].map(function(p){return '<button data-buzzer="'+p[0]+'" class="'+(settings.buzzer===p[0]?"on":"")+'">'+p[1]+"</button>";}).join("")+"</span></div>";
+    html+='<p class="hc-note">Missing dedicated recordings are mapped to supplied clips, no synth substitutes: 20s/25s countdown uses the supplied countdown aligned to zero, clock appearance uses buzz-in, timer expiration uses your selected buzzer, Sudden Death uses suspense, game winner uses Fast Money win, closing uses your selected opening, under-200 consolation uses applause.</p>';
     [["master","Master"],["music","Music"],["sfx","Effects"],["voice","Voice"],["audience","Audience"]].forEach(function(pair){
       html+='<label class="audio-row"><span>'+pair[1]+'</span>'
         +'<input type="range" min="0" max="100" value="'+Math.round(settings[pair[0]]*100)+'" data-volume="'+pair[0]+'">'
@@ -1949,8 +1970,10 @@ var GameAudio=(function(){
     });
     html+='<h4>Missing, waiting on your approved files</h4><p class="hc-note">'
       +Object.keys(CUES).filter(function(k){return CUES[k].missing;}).map(function(k){return CUES[k].label;}).join(" · ")
-      +'</p><p class="hc-note">These slots stay silent. No stock substitutes, no reference links played as audio.</p>';
+      +'</p><p class="hc-note">All mapped above to supplied recordings. No stock or synth substitutes.</p>';
     body.innerHTML=html;
+    body.querySelectorAll("[data-opening]").forEach(function(btn){btn.addEventListener("click",function(){setOpening(this.dataset.opening);if(typeof scheduleSync==="function")scheduleSync();});});
+    body.querySelectorAll("[data-buzzer]").forEach(function(btn){btn.addEventListener("click",function(){setBuzzer(this.dataset.buzzer);playCue("strike",{force:true});if(typeof scheduleSync==="function")scheduleSync();});});
     body.querySelectorAll("[data-volume]").forEach(function(input){
       input.addEventListener("input",function(){
         setVolume(this.dataset.volume,this.value/100);
@@ -1989,7 +2012,7 @@ var GameAudio=(function(){
     cues:CUES,settings:settings,preload:preload,unlock:unlock,playCue:playCue,stopCue:stopCue,refreshStatus:refreshStatus,
     stopAll:stopAll,startCountdown:startCountdown,stopCountdown:stopCountdown,
     timerExpired:timerExpired,channelGain:channelGain,setVolume:setVolume,
-    setMuted:setMuted,setEnabled:setEnabled,setPlayback:setPlayback,
+    setMuted:setMuted,setEnabled:setEnabled,setPlayback:setPlayback,setOpening:setOpening,setBuzzer:setBuzzer,resolveCue:resolveCue,
     applyRemote:applyRemote,renderPanel:renderPanel,countdownOffset:countdownOffset,
     shouldPlayHere:shouldPlayHere
   };
@@ -2138,7 +2161,7 @@ state.sound=!GameAudio.settings.muted;
   $(id).addEventListener("click",function(){setSoundOn(!state.sound);});
 });
 $("roundAudioTest").addEventListener("click",function(){
-  GameAudio.setPlayback("both");GameAudio.setVolume("master",Math.max(.95,GameAudio.settings.master));
+  GameAudio.setVolume("master",Math.max(.95,GameAudio.settings.master));
   GameAudio.setVolume("sfx",Math.max(.95,GameAudio.settings.sfx));["correct","strike","suspense","countdown"].forEach(function(k){GameAudio.setEnabled(k,true);});GameAudio.unlock();
   setSoundOn(true);GameAudio.playCue("correct",{force:true});scheduleSync();
 });
@@ -2150,7 +2173,7 @@ updateSoundButtons();GameAudio.refreshStatus();
 var tvSoundBtn=$("tvSoundBtn");
 if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;GameAudio.unlock();GameAudio.preload().catch(function(){});startMusic();if(typeof sync!=="undefined"&&sync.mode==="display")syncSend("hello",{kind:"hello",room:sync.room,sound:true});});
 var ceremonyBtn=$("ceremonyBtn");
-if(ceremonyBtn)ceremonyBtn.addEventListener("click",function(){emitCue("introAnnouncer");emitCue("applause");});
+if(ceremonyBtn)ceremonyBtn.addEventListener("click",function(){emitCue("intro");emitCue("applause");});
 updateMusicButtons();
 /* Browsers need a tap before audio: first interaction starts the theme. */
 ["pointerdown","touchend","click"].forEach(function(ev){document.addEventListener(ev,function(){try{GameAudio.unlock();GameAudio.preload().catch(function(){});if(state.music&&state.sound)startMusic();}catch(e){}},{passive:true});});
@@ -2185,7 +2208,7 @@ $("resetBtn").addEventListener("click",function(){
   state.played={}; state.round=null; audienceView="viewDisplayWaiting";
   state.fmAnswers=[[],[]];
   for(var p=0;p<2;p++){ for(var i=0;i<5;i++){ state.fmAnswers[p][i]={text:"",pts:""}; } }
-  state.fmTime=[20,25]; fmShown=[0,0]; fmDupBuzzed={}; state.fmPlayer=0; stopTimer(); try{localStorage.removeItem("ff-game-state-v1");}catch(e){} GameAudio.stopAll(); fmWinAnnounced=false;
+  state.fmTime=[20,25]; fmShown=[0,0]; fmDupBuzzed={}; state.fmPlayer=0; stopTimer(); try{localStorage.removeItem("ff-game-state-v1");}catch(e){} GameAudio.stopAll(); fmWinAnnounced=false;fmConsolationAnnounced=false;
   renderCategories(); renderScoreboard(); renderFast();
 });
 
@@ -2210,6 +2233,11 @@ function focusMobileBoard(){
     requestAnimationFrame(function(){stage.scrollIntoView({block:"start",behavior:"auto"});});
   }
 }
+function autoMultiplier(ci,qi){
+  var n=Object.keys(state.played).length;
+  if(state.played[ci+"-"+qi])n=Math.max(0,n-1);
+  return n>=3?3:n===2?2:1;
+}
 function startRound(ci,qi,force){
   if(!force&&sync.mode!=="display"&&state.round&&state.round.phase!=="done"&&!(state.round.catIdx===ci&&state.round.qIdx===qi)){
     if(!confirm("A round is still in progress ("+state.round.category+"). Abandon it and start this question? Scores stay as they are."))return false;
@@ -2217,18 +2245,19 @@ function startRound(ci,qi,force){
   var cat=CATEGORIES[ci], q=cat.questions[qi];
   state.round={
     catIdx:ci, qIdx:qi, category:cat.name, question:q.q, answers:q.answers.slice().sort(function(a,b){return b[1]-a[1];}),
-    uid:String(Date.now())+"-"+(++roundSequence),multiplier:state.multiplier,
+    uid:String(Date.now())+"-"+(++roundSequence),multiplier:autoMultiplier(ci,qi),
     revealed:new Set(), strikes:0, controlling:-1, phase:"faceoff", finalPot:0, winner:-1,
     faceoff:{turn:-1,attempts:0,firstTeam:-1,firstRank:null},strikeEvent:null
   };
   $("boardCatLabel").textContent=cat.name;
   $("questionText").textContent=q.q;
   $("questionSub").textContent="Top "+q.answers.length+" answers on the board. Face-off first, captains up.";
+  state.multiplier=state.round.multiplier;
   boardEntering=true;
   hostHistory=[];
   state.answerKey=false;
   clearStrike();
-  renderBoard(); renderControlSeg(); renderStatus();
+  renderBoard(); renderControlSeg(); renderStatus(); setMultiplier(state.round.multiplier);
   show("viewBoard");
   focusMobileBoard();
   GameAudio.stopCountdown();
@@ -2272,6 +2301,8 @@ function renderLobbyQuick(){
   var r=state.round;
   if(r&&r.phase!=="done"){prompt.textContent="Round in progress: "+r.category+". Jump back in.";btn.textContent="Resume round →";return;}
   var n=Object.keys(state.played).length,total=totalQuestions();
+  if(gameVerdict()==="tied"){prompt.textContent="Neither team reached 300. Sudden Death decides who advances.";btn.textContent="Sudden Death →";return;}
+  if(advancesToFastMoney()){prompt.textContent=teamName(gameVerdict())+" reached 300 and advances to Fast Money.";btn.textContent="Fast Money →";return;}
   if(n>=total){prompt.textContent="All "+total+" rounds played. Time for the finale.";btn.textContent="Fast Money →";return;}
   var q=r?nextQuestion(r):null;
   if(!q){for(var ci=0;ci<CATEGORIES.length&&!q;ci++)for(var qi=0;qi<CATEGORIES[ci].questions.length;qi++)if(!state.played[ci+"-"+qi]){q={ci:ci,qi:qi};break;}}
@@ -2292,7 +2323,7 @@ function renderHostNext(){
   else if(r.phase==="faceoff")btn.textContent="Next: "+teamName(r.faceoff.turn)+" answer";
   else if(r.phase==="choice")btn.textContent="Next: PLAY · "+teamName(r.controlling);
   else if(r.phase==="steal")btn.textContent="Next: steal guess · "+teamName(1-r.controlling);
-  else if(r.phase==="done")btn.textContent=gameVerdict()==="tied"?"Next: sudden death →":nextQuestion(r)?"Next question →":"Next: Fast Money →";
+  else if(r.phase==="done")btn.textContent=gameVerdict()==="tied"?"Next: sudden death →":advancesToFastMoney()?"Next: Fast Money · 300 reached →":nextQuestion(r)?"Next question →":"Next: Fast Money →";
   else btn.textContent="Next: reveal correct answer";
   if(dockNext){dockNext.textContent=btn.textContent;dockNext.disabled=false;}
   renderLobbyQuick();
@@ -2318,6 +2349,8 @@ $("dockUndoBtn").addEventListener("click",undoLastTap);
 $("lobbyNextBtn").addEventListener("click",function(){
   var r=state.round;
   if(r&&r.phase!=="done"){renderBoard();renderStatus();show("viewBoard");focusMobileBoard();return;}
+  if(gameVerdict()==="tied"){startSuddenDeath();return;}
+  if(advancesToFastMoney()){$("openFastBtn").click();return;}
   var q=r?nextQuestion(r):null;
   if(!q){for(var ci=0;ci<CATEGORIES.length&&!q;ci++)for(var qi=0;qi<CATEGORIES[ci].questions.length;qi++)if(!state.played[ci+"-"+qi]){q={ci:ci,qi:qi};break;}}
   if(q)startRound(q.ci,q.qi);else $("openFastBtn").click();
@@ -2460,7 +2493,7 @@ function renderBoard(){
   $("skipFaceoffBtn").disabled=r.phase!=="faceoff"&&r.phase!=="choice";
   $("revealAllBtn").classList.toggle("hidden", r.phase!=="done");
   $("nextRoundBtn").classList.toggle("hidden", r.phase!=="done");
-  if(r.phase==="done")$("nextRoundBtn").textContent=gameVerdict()==="tied"?"Sudden death →":nextQuestion(r)?"Next question →":"Fast Money →";
+  if(r.phase==="done")$("nextRoundBtn").textContent=gameVerdict()==="tied"?"Sudden death →":advancesToFastMoney()?"Fast Money · 300 reached →":nextQuestion(r)?"Next question →":"Fast Money →";
   $("awardBtn0").textContent="Award pot to "+teamName(0);
   $("awardBtn1").textContent="Award pot to "+teamName(1);
   renderScoreboard();
@@ -2570,17 +2603,18 @@ function revealAnswer(idx,btn){
 function totalQuestions(){return CATEGORIES.reduce(function(n,c){return n+c.questions.length;},0);}
 function gameVerdict(){
   var a=state.teams[0].score,b=state.teams[1].score;
-  if(a===b)return Object.keys(state.played).length>=totalQuestions()?"tied":null;
-  if(Math.max(a,b)>=300||Object.keys(state.played).length>=totalQuestions())return a>b?0:1;
+  if(Math.max(a,b)>=300&&a!==b)return a>b?0:1;
+  if(Object.keys(state.played).length>=totalQuestions())return "tied";
   return null;
 }
+function advancesToFastMoney(){var v=gameVerdict();return v===0||v===1;}
 function startSuddenDeath(){
-  if(gameVerdict()!=="tied"&&!confirm("Scores are not tied with all rounds played. Start sudden death anyway? First answer on the board wins the game."))return;
+  if(gameVerdict()!=="tied"&&!confirm("Neither team is under 300 after all rounds / scores are not tied. Start sudden death anyway? First answer on the board wins the game."))return;
   var q=nextQuestion(state.round||{catIdx:0,qIdx:-1})||{ci:0,qi:0};
-  state.multiplier=1;
   if(!startRound(q.ci,q.qi,true))return;
   state.round.suddenDeath=true;
-  state.round.multiplier=1; setMultiplier(1);
+  state.round.multiplier=3; setMultiplier(3);
+  emitCue("suddenDeath");
   $("questionSub").textContent="SUDDEN DEATH. Captains buzz in. First answer on the board wins the game.";
   renderBoard(); renderStatus(); scheduleSync();
 }
@@ -2602,7 +2636,7 @@ function awardRound(winner,how){
     if(rr&&rr.uid===awardedUid&&rr.awardToken===awardToken&&rr.phase==="done"&&rr.revealed.size<rr.answers.length)$("revealAllBtn").click();
   },1600);
   var verdict=gameVerdict();
-  if(verdict===0||verdict===1)confetti();
+  if(verdict===0||verdict===1){confetti();emitCue("gameWinner");}
   renderBoard(); renderStatus(); renderCategories();
 }
 
@@ -2657,6 +2691,7 @@ $("backBtn").addEventListener("click",function(){ GameAudio.stopAll(); renderCat
 $("nextRoundBtn").addEventListener("click",function(){
   var r=state.round;if(!r||r.phase!=="done")return;
   if(gameVerdict()==="tied"){GameAudio.stopAll();startSuddenDeath();return;}
+  if(advancesToFastMoney()){GameAudio.stopAll();$("openFastBtn").click();return;}
   var q=nextQuestion(r);
   GameAudio.stopAll();
   if(q){startRound(q.ci,q.qi);}
@@ -2707,7 +2742,7 @@ function confetti(){
 }
 
 /* ================= Fast Money ================= */
-$("openFastBtn").addEventListener("click",function(){ startMusic(); renderFast(); show("viewFast"); });
+$("openFastBtn").addEventListener("click",function(){ emitCue("finalIntro"); startMusic(); renderFast(); show("viewFast"); });
 $("fastBackBtn").addEventListener("click",function(){ stopTimer(); GameAudio.stopAll(); renderCategories(); show("viewLobby"); });
 $("guideBtn").addEventListener("click",function(){
   var on=$("viewFast").classList.toggle("show-guides");
@@ -2727,7 +2762,7 @@ document.querySelectorAll("#fmPlayerSeg button").forEach(function(b){
 
 var fmShown=[0,0];
 var fmDupBuzzed={};
-var fmWinAnnounced=false;
+var fmWinAnnounced=false;var fmConsolationAnnounced=false;
 function renderFmTv(){
   var rows=$("fmTvRows"); if(!rows)return;
   var total=0; rows.replaceChildren();
@@ -2787,7 +2822,7 @@ $("fmNextBtn").addEventListener("click",function(){
   }
   if(p===0&&fmFilled(1)<5){document.querySelector('#fmPlayerSeg button[data-player="1"]').click();window.scrollTo({top:0,behavior:"smooth"});return;}
   if(fmShown[0]+fmShown[1]<20){$("fmRevealNext").click();return;}
-  $("fastBackBtn").click();
+  emitCue("closing");$("fastBackBtn").click();
 });
 function fmTotal(){
   var sum=0;
@@ -2859,11 +2894,12 @@ function renderFmScore(){
       v.className="card fm-verdict win";
       v.textContent=total+" points. Survey says, champions. Fast Money crowned, somebody pop a bottle.";
     } else {
+      if(!fmConsolationAnnounced){fmConsolationAnnounced=true;emitCue("consolation");}
       v.className="card fm-verdict lose";
       v.textContent=total+" points, "+(200-total)+" short of 200. So close. The group chat will never let this go.";
     }
   } else {
-    fmWinAnnounced=false;
+    fmWinAnnounced=false;fmConsolationAnnounced=false;
     v.classList.add("hidden");
   }
 }
@@ -2884,6 +2920,7 @@ $("timerStartBtn").addEventListener("click",function(){
   if(state.fmRunning){ stopTimer(); GameAudio.stopCountdown(); scheduleSync(); return; }
   if(state.fmTime[state.fmPlayer]<=0) state.fmTime[state.fmPlayer]=state.fmPlayer===0?20:25;
   state.fmRunning=true; renderTimer();
+  emitCue("clockAppear");
   GameAudio.startCountdown(state.fmTime[state.fmPlayer]); scheduleSync();
   var last=Date.now();
   state.fmTimerId=setInterval(function(){
@@ -2893,7 +2930,7 @@ $("timerStartBtn").addEventListener("click",function(){
     if(state.fmTime[state.fmPlayer]<=0){
       state.fmTime[state.fmPlayer]=0;
       stopTimer();
-      if(!GameAudio.timerExpired())GameAudio.playCue("strike");
+      if(!GameAudio.timerExpired())emitCue("timerExpire");
       scheduleSync();
       var el=$("fmTimer"); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
       renderFmNext();
@@ -3295,7 +3332,7 @@ function applyDisplayState(d){
   state.fmRunning=!!d.fm.running;
   if(state.fmRunning&&!wasFmRunning)GameAudio.startCountdown(state.fmTime[state.fmPlayer]);
   if(!state.fmRunning&&wasFmRunning){
-    if(state.fmTime[state.fmPlayer]<=0){if(!GameAudio.timerExpired())GameAudio.playCue("strike");}
+    if(state.fmTime[state.fmPlayer]<=0){if(!GameAudio.timerExpired())emitCue("timerExpire");}
     else GameAudio.stopCountdown();
   }
   var freshReveals=[],visualStrike=0,boardChanged=false;
@@ -3490,7 +3527,7 @@ function winnerInfo(){
   if(remotePass4&&isDisplay)return remotePass4.winner||null;
   var v=gameVerdict();
   if(v===0||v===1)return {team:v,title:teamName(v)+" wins the game",detail:state.teams[0].score+" to "+state.teams[1].score+" · "+playedCount()+" rounds played"};
-  if(v==="tied")return {team:-1,title:"Dead tie",detail:state.teams[0].score+" to "+state.teams[1].score+" · sudden death decides it"};
+  if(v==="tied")return {team:-1,title:"Sudden Death",detail:state.teams[0].score+" to "+state.teams[1].score+" · neither reached 300, sudden death decides who advances"};
   if(fmDone()&&fmTotal()>=200)return {team:-2,title:"Fast Money champions",detail:fmTotal()+" of 200 points. Crown them."};
   return null;
 }
@@ -3692,7 +3729,7 @@ function renderPass4(){
       (isDisplay?'':'<div class="p4-actions" style="justify-content:center"><button class="big-btn" id="p4CelebrateBtn" type="button">🎉 Celebrate</button><button class="ghost-btn" id="p4WinnerShare" type="button">Share results</button><button class="ghost-btn" id="p4WinnerPrint" type="button">Print results</button></div>');
     winnerBox.querySelector(".name").textContent=w.title;
     winnerBox.querySelector("p").textContent=w.detail;
-    var cb=$("p4CelebrateBtn");if(cb)cb.addEventListener("click",function(){confetti();emitCue("applause");});
+    var cb=$("p4CelebrateBtn");if(cb)cb.addEventListener("click",function(){confetti();emitCue("gameWinner");emitCue("applause");});
     var ws=$("p4WinnerShare");if(ws)ws.addEventListener("click",shareResults);
     var wp=$("p4WinnerPrint");if(wp)wp.addEventListener("click",printResults);
     var sig=w.title+"|"+w.detail;
@@ -3735,8 +3772,8 @@ function renderPass4(){
 var rb=$("p4RehearsalBtn");if(rb)rb.addEventListener("click",function(){rehearsalActive?exitRehearsal():startRehearsal();});
 var xb=$("p4ExitRehearsal");if(xb)xb.addEventListener("click",exitRehearsal);
 var sb=$("p4SoundBtn");if(sb)sb.addEventListener("click",function(){
-  setSoundOn(true);GameAudio.setPlayback("both");GameAudio.unlock();emitCue("correct");
-  toast("Host test sound sent. If you heard it, tick the checklist.");
+  setSoundOn(true);GameAudio.unlock();emitCue("correct");
+  toast("Test sound sent to "+GameAudio.settings.playback+" routing. If you heard it, tick the checklist.");
 });
 var tb=$("p4TvBtn");if(tb)tb.addEventListener("click",function(){
   if(!sync.room)startTvRoom();
