@@ -900,7 +900,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
         </div>
         <button class="ghost-btn" id="peekBtn" aria-pressed="false">Host peek at questions</button>
         <button class="ghost-btn" id="soundBtn" aria-pressed="true">Sound on</button>
-        <button class="ghost-btn" id="musicBtn" aria-pressed="false">🎵 Synth music off</button>
+        <button class="ghost-btn" id="musicBtn" aria-pressed="false">🎵 Synth music on</button>
         <button class="ghost-btn" id="editQuestionsBtn">✎ Edit Questions</button>
       </div>
       <div class="card tv-card" id="tvCard">
@@ -1024,7 +1024,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
           <button class="ghost-btn" id="undoStrikeBtn">Undo a strike</button>
           <button class="ghost-btn" id="suddenDeathBtn">Sudden death tiebreak</button>
           <button class="ghost-btn" id="skipFaceoffBtn">Skip face-off · select team</button>
-          <button class="ghost-btn" id="musicBtn2" aria-pressed="false">🎵 Synth music off</button>
+          <button class="ghost-btn" id="musicBtn2" aria-pressed="false">🎵 Synth music on</button>
         </div>
       </details>
     </div>
@@ -1254,7 +1254,7 @@ var state = {
   playersPerTeam:8,
   multiplier:1,
   sound:true,
-  music:false,
+  music:true,
   peek:false,
   answerKey:false,
   played:{},               /* "catIdx-qIdx" -> true */
@@ -1548,15 +1548,15 @@ var GameAudio=(function(){
     transition:{label:"Player transition",trigger:"Between Fast Money players",channel:"music",enabled:false,missing:true},
     closing:{label:"Closing music",trigger:"Game ends",channel:"music",enabled:false,missing:true}
   };
-  var defaults={master:0.9,music:0.20,sfx:0.85,voice:0.6,audience:0.25,muted:false,playback:"host",enabled:{},version:3};
+  var defaults={master:0.9,music:0.35,sfx:0.85,voice:0.6,audience:0.25,muted:false,playback:"host",enabled:{},version:4};
   Object.keys(CUES).forEach(function(k){defaults.enabled[k]=!!CUES[k].enabled;});
   var settings=JSON.parse(JSON.stringify(defaults));
   try{
     var saved=JSON.parse(localStorage.getItem("ff-audio-settings")||"null");
     if(saved){Object.keys(defaults).forEach(function(k){if(saved[k]!==undefined)settings[k]=saved[k];});
       settings.enabled=Object.assign({},defaults.enabled,saved.enabled||{});
-      if(saved.version!==3){
-        settings.version=3;settings.master=Math.max(0.85,settings.master||0);settings.sfx=Math.max(0.85,settings.sfx||0);
+      if(saved.version!==4){
+        settings.version=4;settings.music=Math.max(0.35,settings.music||0);settings.master=Math.max(0.85,settings.master||0);settings.sfx=Math.max(0.85,settings.sfx||0);
         settings.muted=false;settings.playback="host";
         ["correct","strike","countdown"].forEach(function(k){settings.enabled[k]=true;});
         localStorage.setItem("ff-audio-settings",JSON.stringify(settings));
@@ -2034,7 +2034,7 @@ updateSoundButtons();GameAudio.refreshStatus();
 });
 updateMusicButtons();
 /* Browsers need a tap before audio: first interaction starts the theme. */
-document.addEventListener("pointerdown",function(){try{GameAudio.preload().catch(function(){});startMusic();}catch(e){}},{once:false});
+["pointerdown","touchend"].forEach(function(ev){document.addEventListener(ev,function(){try{GameAudio.preload().catch(function(){});if(state.music)startMusic();}catch(e){}});});
 GameAudio.renderPanel();
 
 document.querySelectorAll("[data-players]").forEach(function(b){
