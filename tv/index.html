@@ -40,7 +40,7 @@
   function go(code){
     code = clean(code);
     if(!/^[A-Z0-9]{4,8}$/.test(code)) return false;
-    location.replace("/family-feud/?display=" + encodeURIComponent(code) + "&v=12");
+    location.replace("/family-feud/?display=" + encodeURIComponent(code) + "&v=13");
     return true;
   }
   var params = new URLSearchParams(location.search);

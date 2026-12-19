@@ -820,6 +820,7 @@ body.display-mode .audio-panel,body.presentation .audio-panel{display:none}
       <p>Connected to room</p>
       <div class="tv-code" id="waitingRoomCode"></div>
       <p id="waitingText">Waiting for the host to start the game…</p>
+      <button class="big-btn" id="tvSoundBtn" type="button">🔊 Tap once for sound</button>
     </div>
   </div>
 
@@ -1470,9 +1471,11 @@ function updateMusicButtons(){
 }
 function startMusic(){
   if(!state.sound||!state.music||music.playing)return;
-  if(window.GameAudio&&!GameAudio.shouldPlayHere())return;
+  var isDisplay=(typeof sync!=="undefined"&&sync.mode==="display");
+  if(!isDisplay&&window.GameAudio&&!GameAudio.shouldPlayHere())return;
   music.playing=true; music.started=true;
-  if(window.GameAudio)GameAudio.playCue("intro");
+  if(window.GameAudio)GameAudio.playCue("intro",isDisplay?{force:true}:undefined);
+  var b=$("tvSoundBtn"); if(b&&isDisplay)b.textContent="🔊 Sound on";
 }
 function stopMusic(){
   music.playing=false; clearInterval(music.timer);
@@ -2033,6 +2036,8 @@ updateSoundButtons();GameAudio.refreshStatus();
 ["musicBtn","musicBtn2"].forEach(function(id){
   var b=$(id); if(b)b.addEventListener("click",toggleMusic);
 });
+var tvSoundBtn=$("tvSoundBtn");
+if(tvSoundBtn)tvSoundBtn.addEventListener("click",function(){state.sound=true;state.music=true;startMusic();});
 var ceremonyBtn=$("ceremonyBtn");
 if(ceremonyBtn)ceremonyBtn.addEventListener("click",function(){emitCue("introAnnouncer");emitCue("applause");});
 updateMusicButtons();
