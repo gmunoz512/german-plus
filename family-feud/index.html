@@ -3745,6 +3745,103 @@ window.__ffPass4Api={startRehearsal:startRehearsal,exitRehearsal:exitRehearsal,o
 })();
 </script>
 
+<!-- Face-off flow layer: one-tap buzz -> answer -> play/pass in the sticky dock. Visuals/audio untouched. -->
+<style>
+.faceoff-panel{position:sticky;bottom:10px;z-index:60;box-shadow:0 10px 28px #000b}
+.faceoff-panel button{min-height:72px;font-size:1.05rem;border-radius:10px}
+.faceoff-panel .phase-instruction{font-size:1rem}
+#answerKeyPanel{scroll-margin-bottom:230px}
+.answer-key-row{min-height:56px}
+#dockFaceoff{display:none}
+#dockFaceoff.on{display:block}
+#dockFaceoff .df-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dockFaceoff button{min-height:68px;border-radius:10px;font-weight:900;font-size:1.02rem;line-height:1.15;padding:8px 6px;color:#fff}
+#dockFaceoff .df-buzz{background:linear-gradient(180deg,#c98a35,#8a5a1e);border:2px solid #ffdf9a}
+#dockFaceoff .df-buzz:active{filter:brightness(1.35)}
+#dockFaceoff .df-play{background:linear-gradient(180deg,#14957f,#08473f);border:2px solid #77d5bf}
+#dockFaceoff .df-pass{background:linear-gradient(180deg,#3a68c4,#152e70);border:2px solid #93c1ff}
+#dockFaceoff .df-wrong{background:linear-gradient(180deg,#e8262d,#8f0f16);border:2px solid #ffb3b3}
+#dockFaceoff .df-undo{background:#1b2a4a;border:1px solid #5b74a8}
+#dockFaceoff .df-undo:disabled{opacity:.35}
+@media(max-width:850px){
+ body.in-board:not(.display-mode):not(.presentation).ff-faceoff-dock{padding-bottom:196px}
+ body.in-board:not(.display-mode):not(.presentation).ff-faceoff-dock .dock-row{display:none}
+ body.in-board:not(.display-mode):not(.presentation).ff-faceoff-dock .faceoff-panel{display:none}
+ .host-dock .dock-prompt{white-space:normal;font-size:.95rem}
+}
+body.display-mode #dockFaceoff,body.presentation #dockFaceoff{display:none!important}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__ffFaceoffFlow)return;window.__ffFaceoffFlow=true;
+var dock=document.getElementById("hostDock");
+if(!dock)return;
+var box=document.createElement("div");
+box.id="dockFaceoff";
+box.setAttribute("aria-label","Face-off controls");
+box.innerHTML='<div class="df-row"><button type="button" id="dfBtn0"></button><button type="button" id="dfBtn1"></button></div>';
+dock.appendChild(box);
+var btns=[document.getElementById("dfBtn0"),document.getElementById("dfBtn1")];
+var lastPhase="";
+function setBtn(b,cls,text,fn,disabled){
+  b.className=cls;b.textContent=text;b.disabled=!!disabled;
+  b.onclick=fn||null;
+}
+function syncFaceoffDock(){
+  var r=(typeof state!=="undefined")?state.round:null;
+  var inBoard=!document.getElementById("viewBoard").classList.contains("hidden");
+  var active=!!r&&inBoard&&(r.phase==="faceoff"||r.phase==="choice")&&!(typeof sync!=="undefined"&&sync.mode==="display");
+  box.classList.toggle("on",active);
+  document.body.classList.toggle("ff-faceoff-dock",active);
+  /* Relabel the in-page panel buttons to match, same actions */
+  if(r&&(r.phase==="faceoff"||r.phase==="choice")){
+    for(var t=0;t<2;t++){var bb=document.getElementById("buzzTeam"+t);if(bb)bb.textContent="🔔 "+teamName(t)+" BUZZED";}
+    if(r.phase==="choice"&&r.controlling>=0){
+      var pb=document.getElementById("playRoundBtn"),ps=document.getElementById("passRoundBtn");
+      if(pb)pb.textContent="▶ PLAY — "+teamName(r.controlling);
+      if(ps)ps.textContent="PASS → "+teamName(1-r.controlling);
+    }
+  }
+  if(!active){lastPhase="";return;}
+  var prompt=document.getElementById("dockPrompt");
+  if(r.phase==="faceoff"&&r.faceoff.turn<0){
+    if(prompt)prompt.textContent=r.faceoff.attempts? "Both missed. Who buzzed first this time? Tap that team." : "Face-off: who buzzed first? Tap that team.";
+    [0,1].forEach(function(t){
+      setBtn(btns[t],"df-buzz","🔔 "+teamName(t)+" BUZZED",function(){
+        beginBuzz(t);
+        var panel=document.getElementById("answerKeyPanel");
+        if(panel)setTimeout(function(){panel.scrollIntoView({block:"center",behavior:"smooth"});},60);
+      });
+    });
+  }else if(r.phase==="faceoff"){
+    var turn=r.faceoff.turn, other=1-turn;
+    if(prompt)prompt.textContent=teamName(turn)+" answered. Tap their answer in the key above, or mark it wrong and "+teamName(other)+" gets a shot.";
+    setBtn(btns[0],"df-wrong","✕ "+teamName(turn)+" wrong / not on board",function(){recordMiss();});
+    setBtn(btns[1],"df-undo","↩ Wrong team? Undo buzz",function(){undoLastTap();},!(typeof hostHistory!=="undefined"&&hostHistory.length));
+  }else{ /* choice: same team that won, straight to play/pass */
+    var win=r.controlling;
+    if(prompt)prompt.textContent="🏆 "+teamName(win)+" won the face-off. Play or pass?";
+    setBtn(btns[0],"df-play","▶ PLAY — "+teamName(win),function(){resolveChoice(false);});
+    setBtn(btns[1],"df-pass","PASS → "+teamName(1-win),function(){resolveChoice(true);});
+    if(lastPhase!=="choice"&&window.innerWidth>850){
+      var fp=document.getElementById("faceoffPanel");
+      if(fp)fp.scrollIntoView({block:"center",behavior:"smooth"});
+    }
+  }
+  lastPhase=r.phase+(r.phase==="faceoff"?":"+r.faceoff.turn:"");
+}
+["renderBoard","renderStatus","renderFaceoff"].forEach(function(name){
+  var orig=window[name];
+  if(typeof orig!=="function")return;
+  window[name]=function(){var out=orig.apply(this,arguments);syncFaceoffDock();return out;};
+});
+setInterval(syncFaceoffDock,600);
+syncFaceoffDock();
+window.__ffFaceoffApi={sync:syncFaceoffDock};
+})();
+</script>
+
 </body>
 </html>
 
