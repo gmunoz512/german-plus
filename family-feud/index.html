@@ -1051,7 +1051,7 @@ body.display-mode .lobby-quick,body.presentation .lobby-quick{display:none!impor
         <button class="ghost-btn" id="answerKeyBtn" aria-pressed="false" aria-controls="answerKeyPanel">🔑 Host answer key</button>
         <button class="ghost-btn" id="presentationBtn2">📺 Presentation</button>
         <button class="ghost-btn" id="soundBtn2" aria-pressed="true">🔊 Sound on</button>
-        <button class="award-btn hidden" id="revealAllBtn">Reveal the rest</button>
+        <button class="award-btn hidden" id="revealAllBtn">Reveal next from bottom</button>
         <button class="big-btn hidden" id="nextRoundBtn">Next question →</button>
       </div>
       <div class="hc-row" style="margin-top:12px">
@@ -2199,6 +2199,23 @@ function clearStrike(){
 function canReveal(r){
   return !!r&&(r.phase==="play"||r.phase==="steal"||(r.phase==="faceoff"&&r.faceoff.turn>=0));
 }
+function bottomUnrevealed(r){
+  if(!r)return -1;
+  for(var idx=r.answers.length-1;idx>=0;idx--)if(!r.revealed.has(idx))return idx;
+  return -1;
+}
+function revealNextFromBottom(){
+  var r=state.round;
+  if(!r||r.phase!=="done"||(typeof sync!=="undefined"&&sync.mode==="display"))return -1;
+  var idx=bottomUnrevealed(r);
+  if(idx<0)return -1;
+  snapshotHost("reveal #"+(idx+1)+" from bottom",idx);
+  r.revealed.add(idx);
+  ding();
+  renderBoard();renderStatus();
+  animateReveals([idx]);
+  return idx;
+}
 var hostHistory=[];
 function snapshotHost(label,idx){
   if(!state.round||sync.mode==="display")return;
@@ -2238,13 +2255,14 @@ function renderHostNext(){
   var dockNext=$("dockNextBtn"),dockStrike=$("dockStrikeBtn"),dockUndo=$("dockUndoBtn"),dockPrompt=$("dockPrompt");
   if(dockUndo){dockUndo.disabled=!hostHistory.length;dockUndo.setAttribute("aria-label",hostHistory.length?"Undo: "+hostHistory[hostHistory.length-1].label:"Undo last tap");}
   if(dockStrike){dockStrike.disabled=!canReveal(r);dockStrike.textContent=!r?"STRIKE ✕":r.phase==="steal"?"STEAL MISSED ✕":r.phase==="faceoff"?"MISS ✕":"STRIKE ✕";}
-  if(dockPrompt)dockPrompt.textContent=$("statusBar")?$("statusBar").textContent:"Host controls";
+  if(dockPrompt)dockPrompt.textContent=(r&&r.phase==="done"&&bottomUnrevealed(r)>=0)?("Round done. Tap Next to reveal #"+(bottomUnrevealed(r)+1)+" from the bottom."):($("statusBar")?$("statusBar").textContent:"Host controls");
   if(!r){btn.textContent="Next: pick a question";btn.disabled=true;if(dockNext){dockNext.textContent=btn.textContent;dockNext.disabled=true;}renderLobbyQuick();return;}
   btn.disabled=false;
   if(r.phase==="faceoff"&&r.faceoff.turn<0)btn.textContent="Next: who buzzed first?";
   else if(r.phase==="faceoff")btn.textContent="Next: "+teamName(r.faceoff.turn)+" answer";
   else if(r.phase==="choice")btn.textContent="Next: PLAY · "+teamName(r.controlling);
   else if(r.phase==="steal")btn.textContent="Next: steal guess · "+teamName(1-r.controlling);
+  else if(r.phase==="done"&&bottomUnrevealed(r)>=0)btn.textContent="Next: reveal #"+(bottomUnrevealed(r)+1)+" from bottom ↓";
   else if(r.phase==="done")btn.textContent=gameVerdict()==="tied"?"Next: sudden death →":advancesToFastMoney()?"Next: Fast Money · 300 reached →":nextQuestion(r)?"Next question →":"Next: Fast Money →";
   else btn.textContent="Next: reveal correct answer";
   if(dockNext){dockNext.textContent=btn.textContent;dockNext.disabled=false;}
@@ -2256,7 +2274,7 @@ function openAnswerKey(){
 }
 $("hostNextBtn").addEventListener("click",function(){
   var r=state.round;if(!r)return;
-  if(r.phase==="done"){$("nextRoundBtn").click();return;}
+  if(r.phase==="done"){if(bottomUnrevealed(r)>=0){revealNextFromBottom();return;}$("nextRoundBtn").click();return;}
   if(r.phase==="choice"){resolveChoice(false);return;}
   if(r.phase==="faceoff"&&r.faceoff.turn<0){
     $("faceoffPanel").scrollIntoView({block:"center",behavior:"smooth"});
@@ -2414,6 +2432,7 @@ function renderBoard(){
   $("undoStrikeBtn").disabled=r.phase!=="play"&&r.phase!=="steal";
   $("skipFaceoffBtn").disabled=r.phase!=="faceoff"&&r.phase!=="choice";
   $("revealAllBtn").classList.toggle("hidden", r.phase!=="done");
+  if(r.phase==="done"){var bIdx=bottomUnrevealed(r);$("revealAllBtn").disabled=bIdx<0;$("revealAllBtn").textContent=bIdx>=0?("Reveal #"+(bIdx+1)+" from bottom ↓"):"All answers revealed ✓";}
   $("nextRoundBtn").classList.toggle("hidden", r.phase!=="done");
   if(r.phase==="done")$("nextRoundBtn").textContent=gameVerdict()==="tied"?"Sudden death →":advancesToFastMoney()?"Fast Money · 300 reached →":nextQuestion(r)?"Next question →":"Fast Money →";
   $("awardBtn0").textContent="Award pot to "+teamName(0);
@@ -2476,7 +2495,7 @@ function renderStatus(){
     phase.textContent=teamName(r.winner)+" · +"+r.finalPot+" POINTS";
     bar.classList.add("done");
     bar.textContent=teamName(r.winner)+" wins the round, +"+r.finalPot+" points.";
-    $("hostNote").textContent="Reveal the remaining answers without adding them to the awarded pot.";
+    var remIdx=bottomUnrevealed(r);$("hostNote").textContent=remIdx>=0?("Tap Next to reveal the remaining answers one by one, starting from the bottom (#"+(remIdx+1)+"). They do not add to the awarded pot."):"All answers revealed. Tap Next to move on.";
   }else if(r.phase==="steal"){
     phase.textContent="STEAL · "+teamName(1-r.controlling);
     bar.classList.add("steal");
@@ -2488,7 +2507,7 @@ function renderStatus(){
     $("hostNote").textContent="Correct answer: reveal its tile. Wrong or repeated answer: Strike.";
   }
   if(r.phase!=="done"&&(r.multiplier||1)!==state.multiplier)$("hostNote").textContent+=" Multiplier change applies next round, this pot stays "+multLabel(r.multiplier||1).toLowerCase()+".";
-  var dp=$("dockPrompt");if(dp)dp.textContent=bar.textContent;
+  var dp=$("dockPrompt");if(dp)dp.textContent=(r.phase==="done"&&bottomUnrevealed(r)>=0)?("Round done. Tap Next to reveal #"+(bottomUnrevealed(r)+1)+" from the bottom."):bar.textContent;
 }
 
 function animateReveals(indices){
@@ -2550,13 +2569,7 @@ function awardRound(winner,how){
   state.teams[winner].score+=r.finalPot;
   state.played[r.catIdx+"-"+r.qIdx]=true;
   fanfare();
-  var awardedUid=r.uid;
-  r.awardToken=String(Date.now())+"-"+Math.random();
-  var awardToken=r.awardToken;
-  setTimeout(function(){
-    var rr=state.round;
-    if(rr&&rr.uid===awardedUid&&rr.awardToken===awardToken&&rr.phase==="done"&&rr.revealed.size<rr.answers.length)$("revealAllBtn").click();
-  },1600);
+  /* Remaining answers are revealed by the host one by one from the bottom via Next. */
   var verdict=gameVerdict();
   if(verdict===0||verdict===1){confetti();emitCue("gameWinner");}
   renderBoard(); renderStatus(); renderCategories();
@@ -2600,15 +2613,7 @@ $("undoStrikeBtn").addEventListener("click",function(){
 });
 $("awardBtn0").addEventListener("click",function(){ if(state.round&&state.round.phase!=="done"){snapshotHost("manual award");awardRound(0,"manual");} });
 $("awardBtn1").addEventListener("click",function(){ if(state.round&&state.round.phase!=="done"){snapshotHost("manual award");awardRound(1,"manual");} });
-$("revealAllBtn").addEventListener("click",function(){
-  var r=state.round; if(!r||r.phase!=="done") return;
-  if(r.revealed.size<r.answers.length)snapshotHost("reveal the rest");
-  var fresh=[];
-  r.answers.forEach(function(_,idx){ if(!r.revealed.has(idx)) fresh.push(idx); r.revealed.add(idx); });
-  if(GameAudio.settings.enabled.reveal)emitCue("reveal"); else ding();
-  renderBoard(); renderStatus();
-  animateReveals(fresh);
-});
+$("revealAllBtn").addEventListener("click",function(){ revealNextFromBottom(); });
 $("backBtn").addEventListener("click",function(){ GameAudio.stopAll(); renderCategories(); show("viewLobby"); });
 $("nextRoundBtn").addEventListener("click",function(){
   var r=state.round;if(!r||r.phase!=="done")return;
