@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-4.9">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-5.0">
 <link rel="stylesheet" href="atlas-pixel.css?v=4.4">
 <link rel="stylesheet" href="atlas-home.css?v=4.6">
 </head>
@@ -28,7 +28,7 @@
     </figure>
     <div class="home-copy">
       <h1 id="homeTitle">Let’s get grails.</h1>
-      <p id="homeSubtitle">10 guided photos · Front and back</p>
+      <p id="homeSubtitle">Continuous scan · Front and back</p>
       <div class="home-actions">
         <button class="home-primary" id="homeStartBtn" type="button">Start scan</button>
         <div class="home-secondary-row">
@@ -43,9 +43,9 @@
 </section>
 <section id="scanScreen" class="scan-layout" hidden>
  <div class="capture-main">
-  <div class="scan-heading"><div id="stageKicker" class="scan-kicker">View 1 of 10</div><h1 id="stageTitle">Front · Straight on</h1><p id="stageInstruction">Align the entire card inside the frame. Keep all four corners visible.</p></div>
+  <div class="scan-heading"><div id="stageKicker" class="scan-kicker">Side 1 of 2</div><h1 id="stageTitle">Scan the front</h1><p id="stageInstruction">Move your phone slowly around the card. Keep all four corners visible.</p></div>
   <div class="scan-tools" aria-label="Scan options">
-    <button type="button" id="progressBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="progressDialog"><span>Progress</span><span class="tool-count"><b id="count">0</b>/10</span><span class="chevron" aria-hidden="true"></span></button>
+    <button type="button" id="progressBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="progressDialog"><span>Progress</span><span class="tool-count"><b id="count">0</b><span id="countSuffix">/2</span></span><span class="chevron" aria-hidden="true"></span></button>
     <button type="button" id="cardDetailsBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="cardDetailsDialog"><span>Card details</span><span id="cardDetailsState" class="tool-state">Optional</span><span class="chevron" aria-hidden="true"></span></button>
   </div>
   <div class="camera" id="cameraBox">
@@ -62,6 +62,16 @@
    </div>
   </div>
   <div id="cameraError" class="notice error" role="alert" hidden></div>
+  <section id="sweepPanel" class="sweep-panel" hidden aria-label="Continuous scan controls">
+    <div class="sweep-guidance">
+      <div class="sweep-dial" id="sweepDial" role="img" aria-label="Scan coverage">
+        <span class="sweep-sector sector-top" data-sector="top"></span><span class="sweep-sector sector-right" data-sector="right"></span><span class="sweep-sector sector-bottom" data-sector="bottom"></span><span class="sweep-sector sector-left" data-sector="left"></span>
+        <div class="sweep-dial-center" id="sweepDialCenter"><span class="sweep-card-icon" aria-hidden="true"></span><b id="sweepPercent">0%</b></div>
+      </div>
+      <div class="sweep-copy" role="status"><strong id="sweepTitle">Finding your card…</strong><p id="sweepHint">Keep all four corners visible.</p><span id="sweepCoverage" class="sweep-coverage">Front · awaiting center view</span></div>
+    </div>
+    <div class="sweep-actions"><button id="sweepFinish" type="button" class="button gold" disabled>Finish front</button><button id="sweepManual" type="button" class="text-button">Manual photo</button><button id="sweepStop" type="button" class="text-button">Pause</button></div>
+  </section>
   <div class="capture-controls action-dock" id="captureControls" hidden>
     <button class="dock-action" id="chooseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 4 4 4-6 5 5"/></svg><span>Upload</span></button>
     <div class="shutter-wrap"><button class="shutter" id="captureBtn" aria-label="Capture card photo"><span></span></button><span class="shutter-label" id="shutterLabel">Tap to capture</span></div>
@@ -89,25 +99,41 @@
    <details class="diagnostic-details"><summary>Captured image observations</summary><div class="quality" id="quality" aria-live="polite"></div></details>
   </div>
   <details class="scanner-settings"><summary>Scan settings</summary>
-    <label class="auto-row"><input type="checkbox" id="autoCapture"><span><strong>Experimental auto capture</strong><small>Off by default · not validated on real cards</small></span></label>
+    <button type="button" class="button secondary" id="switchScanMode">Use manual photos</button>
+    <label class="auto-row" id="legacyAutoRow"><input type="checkbox" id="autoCapture"><span><strong>Experimental auto capture</strong><small>Off by default · not validated on real cards</small></span></label>
     <details class="diagnostic-details" id="diagnostics"><summary>Advanced diagnostics</summary><div class="cv-status" id="cvStatus" aria-live="polite">Corner tracking idle. Enable the camera or run the synthetic demo.</div><p class="fine">Auto capture fires when pose, stability, blur, glare, print-content and reliability checks pass continuously for about 750 ms, with independent boundary agreement on real photos. Manual shutter always works.</p></details>
   </details>
   <input type="file" hidden accept="image/*" id="fileInput">
-  <p class="camera-foot" id="cameraFoot">Photos stay in this tab until exported. No grading prediction is made.</p>
+  <p class="camera-foot" id="cameraFoot">Scan images stay on this device until exported.</p>
  </div>
 
 </section>
 <section id="reviewScreen" hidden>
  <div class="section-header"><div><div class="eyebrow">SCAN REVIEW</div><h1 id="reviewTitle">Review your captures</h1><p id="reviewDesc"></p></div><button class="button secondary" id="backBtn">Continue scan</button></div>
- <div class="review-grid" id="reviewGrid"></div>
- <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
+ <section class="panel grade-panel" id="gradePanel">
+   <div class="grade-header"><div><h2>Grade review</h2><p id="gradeStatus">No automated grade available</p></div><span class="grade-result" id="gradeResult">—</span></div>
+   <p class="muted">Review the four condition categories against your scan. Record your own assessment; Atlas does not yet predict a validated grade.</p>
+   <details id="gradeDetails"><summary>Record my assessment</summary>
+    <div class="grade-fields">
+     <label>Centering<select id="gradeCentering" aria-label="Your centering subgrade"></select></label>
+     <label>Corners<select id="gradeCorners" aria-label="Your corners subgrade"></select></label>
+     <label>Edges<select id="gradeEdges" aria-label="Your edges subgrade"></select></label>
+     <label>Surface<select id="gradeSurface" aria-label="Your surface subgrade"></select></label>
+     <label class="grade-overall">Your overall grade<select id="gradeOverall" aria-label="Your overall grade"></select></label>
+    </div>
+    <label class="grade-note-label" for="gradeNotes">Condition notes (optional)</label><textarea id="gradeNotes" rows="3" maxlength="2000" placeholder="Note any whitening, scratches, print lines or centering issues you observed."></textarea>
+    <p class="fine">Self-assessment only, not a professional or scanner-generated grade. Included in export with that label.</p>
+   </details>
+ </section>
+ <details id="reviewEvidence" class="review-evidence"><summary>View scan images</summary><div class="review-grid" id="reviewGrid"></div></details>
+ <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. Any grade you entered is labeled as your own assessment.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
 </section>
-<footer><span>Atlas 360 · v4.9</span><span>Research prototype · No grade estimates</span></footer>
+<footer><span>Atlas 360 · v5.0</span><span>Research prototype · Grade review</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
     <div class="sheet-heading"><h2 id="progressTitle">Progress</h2><button type="button" id="closeProgress" class="icon-btn" aria-label="Close progress">×</button></div>
-    <div class="sheet-progress"><span>Views saved</span><strong id="progressText">0%</strong></div>
+    <div class="sheet-progress"><span id="progressLabel">Sweep coverage</span><strong id="progressText">0%</strong></div>
     <div class="progress"><div id="progressBar"></div></div>
     <div id="steps" class="sheet-steps"></div>
     <button id="reviewBtn" type="button" class="button gold full">Review captures</button>
@@ -121,7 +147,7 @@
     <button id="doneCardDetails" type="button" class="button gold full">Done</button>
   </div>
 </dialog>
-<dialog id="helpDialog"><div class="dialog-inside"><div class="panel-top"><h2>Prepare your card</h2><button id="closeHelp" class="icon-btn" aria-label="Close instructions">×</button></div><ol><li>Use a bare card if safe to handle. For valuable cards, prioritize safe handling and do not force removal from a holder.</li><li>Set up a contrasting matte background and a steady light source. Avoid direct glare for the straight-on photo.</li><li>Capture both sides straight on, then tilt left, right, top and bottom to reveal changing reflections.</li><li>Keep every edge and corner visible. Verify the angle manually and retake blurry or poorly exposed frames.</li></ol><p class="fine">This prototype estimates card pose from detected corners. It does not validate surface defects or grading outcomes. Keep scans on your device unless you explicitly export and share them.</p><button class="button gold full" id="doneHelp">Ready to scan</button></div></dialog>
+<dialog id="helpDialog"><div class="dialog-inside"><div class="panel-top"><h2>Prepare your card</h2><button id="closeHelp" class="icon-btn" aria-label="Close instructions">×</button></div><ol><li>Use a bare card if safe to handle. For valuable cards, prioritize safe handling and do not force removal from a holder.</li><li>Set up a contrasting matte background and a steady light source. Avoid direct glare for the straight-on photo.</li><li>Scan the front in one continuous motion, then flip the card and sweep the back. Move the phone slowly toward different edges while the card stays flat.</li><li>Keep every edge and corner visible. Review the automatically selected evidence samples or use manual capture when the scan cannot track the card.</li></ol><p class="fine">This prototype estimates card pose from detected corners. It does not validate surface defects or grading outcomes. Keep scans on your device unless you explicitly export and share them.</p><button class="button gold full" id="doneHelp">Ready to scan</button></div></dialog>
 <script src="scanner-core.js"></script>
 <dialog id="imageDialog" class="image-dialog"><div class="dialog-inside">
 <div class="panel-top"><div><div class="eyebrow">SAVED CAPTURE</div><h2 id="imageTitle">Card view</h2></div><button id="closeImage" class="icon-btn" aria-label="Close capture viewer">×</button></div>
@@ -130,7 +156,8 @@
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
 <script src="atlas-guide.js?v=4.9"></script>
-<script src="app.js?v=atlas-ui-4.9"></script>
+<script src="atlas-sweep.js?v=5.0"></script>
+<script src="app.js?v=atlas-ui-5.0"></script>
 <script src="atlas-home.js?v=4.6" defer></script>
 </body>
 </html>

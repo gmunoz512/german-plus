@@ -17,7 +17,7 @@
  * ring-profile inner-frame checks in the core, device performance
  * logging in the manifest for the 10-card physical pilot.
  *
- * No grade or probability is estimated anywhere in this app.
+ * No automated grade or probability is estimated. User-entered condition assessments are separate.
  */
 const $ = id => document.getElementById(id);
 const core = window.ScannerCore;
@@ -34,6 +34,7 @@ const stages = ['front', 'back'].flatMap(side =>
 const slotFor = stage => core.SLOTS.find(s => s.id === stage.id);
 
 const state = {
+  mode: 'sweep',
   index: 0,
   frames: new Map(),
   pending: null,
@@ -60,6 +61,212 @@ let gatePassSince = null;
 let detectMsAvg = null;
 let demoStart = null;
 let frameCounter = 0; // monotonic frame_id for image/metadata sync
+
+// ---------- continuous sweep controller ----------
+const sweepCore=window.AtlasSweep;
+const sweepObserver=new sweepCore.Observer();
+const sweepState={side:'front',phase:'active',finished:{front:false,back:false},used:false};
+function sweepMode(){return state.mode==='sweep'}
+function sweepSession(){return sweepMode()||sweepState.used}
+function coveredOn(side){return new Set(stages.filter(s=>s.side===side&&state.frames.has(s.id)).map(s=>s.key))}
+function sweepSideName(side){return side==='front'?'Front':'Back'}
+function sideBaseline(side){
+ const f=state.frames.get(side+'-straight');
+ const o=f?.manualCorners?core.orientation(f.manualCorners):f?.cv?.orientation;
+ return o&&Math.abs(o.tiltX)<=.045&&Math.abs(o.tiltY)<=.045?{tiltX:o.tiltX,tiltY:o.tiltY}:null;
+}
+function setSweepStage(){
+ const key=sweepCore.nextMissing(coveredOn(sweepState.side))||'straight';
+ state.index=stages.findIndex(s=>s.side===sweepState.side&&s.key===key);
+ demoStart=performance.now();
+}
+function saySweep(title,hint){
+ if($('sweepTitle').textContent!==title)$('sweepTitle').textContent=title;
+ if($('sweepHint').textContent!==hint)$('sweepHint').textContent=hint;
+}
+function updateSweepUI(){
+ const on=sweepMode(),live=!!state.stream||state.demo,pending=!!state.pending;
+ $('cameraBox').dataset.sweep=String(on);
+ $('countSuffix').textContent=on?'/2':'/10';
+ $('legacyAutoRow').hidden=on;
+ $('switchScanMode').textContent=on?'Use manual photos':'Use continuous scan';
+ $('steps').hidden=on;
+ $('progressLabel').textContent=on?'Sweep coverage':'Views saved';
+ setHidden('sweepPanel',!on||pending||(!live&&sweepState.phase!=='flip'));
+ setHidden('captureControls',on||!live||pending);
+ setHidden('liveFeedback',on||!live||pending);
+ if(!on)return;
+ const side=sweepState.side,covered=coveredOn(side),next=sweepCore.nextMissing(covered);
+ const total=coveredOn('front').size+coveredOn('back').size;
+ const completeSides=Number(sweepState.finished.front)+Number(sweepState.finished.back);
+ const pct=Math.round(sweepCore.progress(covered)*100);
+ $('count').textContent=completeSides;
+ $('stageKicker').textContent=side==='front'?'Side 1 of 2':'Side 2 of 2';
+ $('stageTitle').textContent=sweepState.phase==='flip'?'Flip the card':'Scan the '+side;
+ $('stageInstruction').textContent=sweepState.phase==='flip'?'Turn the card over, then begin the back scan.':'Move your phone slowly around the card. Keep all four corners visible.';
+ $('progressText').textContent=Math.round(total/10*100)+'%';$('progressBar').style.width=Math.round(total/10*100)+'%';
+ $('reviewBtn').textContent='Review scan evidence';
+ $('sweepPercent').textContent=pct+'%';$('sweepDialCenter').dataset.done=String(covered.has('straight'));
+ for(const el of $('sweepDial').querySelectorAll('.sweep-sector')){
+  const key=el.dataset.sector;el.dataset.done=String(covered.has(key));el.dataset.next=String(key===next);
+ }
+ $('sweepDial').setAttribute('aria-label',sweepSideName(side)+' scan coverage '+pct+' percent; '+Array.from(covered).map(k=>sweepCore.LABELS[k]).join(', '));
+ $('sweepCoverage').textContent=sweepSideName(side)+' · '+(covered.size===5?'full directional coverage':covered.has('straight')?pct+'% directional coverage':'awaiting center view');
+ $('sweepFinish').disabled=covered.size===0&&sweepState.phase!=='flip';
+ $('sweepFinish').textContent=sweepState.phase==='flip'?'Scan back':side==='front'?'Finish front':'Finish scan';
+ $('sweepManual').hidden=sweepState.phase==='flip';
+ $('sweepStop').hidden=sweepState.phase==='flip';
+ if(sweepState.phase==='flip')saySweep('Front scan saved','Flip the card, then tap Scan back.');
+}
+function startSweepMode(){
+ if(captureLock.isBusy()||state.starting)return;
+ if(state.pending){if(!confirm('Discard this unsaved manual photo and resume the continuous scan?'))return;clearPending();}
+ state.mode='sweep';sweepState.used=true;
+ if(sweepState.phase==='done'){
+  const missing=coveredOn('front').size<5?'front':coveredOn('back').size<5?'back':null;
+  if(!missing){showReview();return}
+  sweepState.side=missing;sweepState.finished[missing]=false;sweepState.phase='active';
+ }
+ if(sweepState.phase!=='flip')setSweepStage();
+ tracker.reset();resetGuidedLive();sweepObserver.clear();showScan();
+ if(!state.stream&&!state.demo){if(isDemoSession())startDemo();else startCamera();}
+}
+function manualMode(){
+ if(captureLock.isBusy())return;
+ state.mode='manual';sweepObserver.clear();resetGuidedLive();
+ // Resume a missing view on the current side instead of starting over.
+ if(sweepState.phase==='flip')state.index=5;
+ else setSweepStage();
+ update();updateCamera();
+}
+function finishSweepSide(force=false){
+ if(!sweepMode()||captureLock.isBusy()||sweepState.phase!=='active')return;
+ const side=sweepState.side,count=coveredOn(side).size;
+ if(!count)return;
+ if(count<5&&!force&&!confirm('Some directional coverage is missing. Finish this side with partial scan evidence?'))return;
+ sweepState.finished[side]=true;
+ sweepObserver.clear();tracker.reset();resetGuidedLive();clearOverlay();
+ if(side==='front'){
+  sweepState.phase='flip';updateSweepUI();if(navigator.vibrate)navigator.vibrate(40);
+ }else{
+  sweepState.phase='done';showReview();
+ }
+}
+function startBackSweep(){
+ if(!sweepMode()||sweepState.phase!=='flip'||captureLock.isBusy())return;
+ sweepState.side='back';sweepState.phase='active';setSweepStage();
+ sweepObserver.clear();tracker.reset();resetGuidedLive();clearOverlay();updateSweepUI();
+ saySweep('Find the back of the card','Hold the phone centered, then sweep around the card.');
+ if(!state.stream&&!state.demo){if(isDemoSession())startDemo();else startCamera();}
+}
+function sweepObservation(rgba,w,h,p){
+ if(!guideCore.validQuad(p,w,h))return null;
+ const gray=core.rgbaToGray(rgba,w,h);
+ return {p,w,h,orientation:core.orientation(p),quality:core.qualityMetrics(rgba,gray,w,h,p),content:core.contentMetrics(rgba,w,h,p)};
+}
+function handleSweepFrame(src,srcW,srcH,img,w,h,p,now,synthetic){
+ if(!sweepMode()||sweepState.phase!=='active'||captureLock.isBusy())return;
+ const side=sweepState.side,covered=coveredOn(side),baseline=sideBaseline(side);
+ const obs=p?sweepObservation(img.data,w,h,p):null;
+ const result=sweepObserver.observe(obs,baseline,covered,now);
+ const next=sweepCore.nextMissing(covered);
+ if(!next){finishSweepSide(true);return}
+ const cue={straight:'Hold the phone centered',left:'Move toward the left edge',top:'Move toward the top edge',right:'Move toward the right edge',bottom:'Move toward the bottom edge'};
+ const guideHint=next==='straight'?'Keep the card flat and all corners visible.':'Slowly tilt your phone toward the card. No need to tap the shutter.';
+ if(result.ready){
+  saySweep('Collecting scan evidence…','Keep the card in view.');
+  sweepObserver.clear();captureSweepCandidate(src,srcW,srcH,obs,result.key,synthetic);return;
+ }
+ if(result.reason==='finding')saySweep('Finding your card…','Use a matte, contrasting background.');
+ else if(result.reason==='margin')saySweep('Move back slightly','Leave room around all four corners.');
+ else if(result.reason==='close')saySweep('Move closer','Keep the whole card in view.');
+ else if(result.reason==='focus')saySweep('Slow down','Keep the card sharp and let the camera focus.');
+ else if(result.reason==='glare')saySweep('Adjust the light','Avoid blown-out reflections.');
+ else if(result.reason==='candidate')saySweep('Keep moving slowly','Collecting this viewpoint automatically.');
+ else saySweep(cue[next],guideHint);
+}
+// Freeze and recheck a frame on acceptance, without opening a manual
+// confirmation dialog. A selected sample is unverified research evidence.
+async function captureSweepCandidate(src,w,h,observation,key,synthetic){
+ const side=sweepState.side,stageId=side+'-'+key,txn=captureLock.tryBegin({slotId:stageId,source:'sweep-candidate',startedAt:new Date().toISOString()});
+ if(!txn)return;
+ let saved=false;
+ try{
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  canvas.getContext('2d').drawImage(src,0,0,w,h);
+  const sw=320,sh=Math.max(1,Math.round(sw*h/w)),dc=document.createElement('canvas');
+  dc.width=sw;dc.height=sh;const cc=dc.getContext('2d',{willReadFrequently:true});cc.drawImage(canvas,0,0,sw,sh);
+  const pixels=cc.getImageData(0,0,sw,sh).data;
+  let points=null;
+  if(synthetic){
+   points=core.detectCard(pixels,sw,sh)?.corners||null;
+  }else{
+   const seed=observation.p.map(p=>[p[0]*sw/observation.w,p[1]*sh/observation.h]);
+   // Independent current snapshot reconstruction; never just save live coordinates.
+   const fit=guideCore.refineQuad(pixels,sw,sh,seed);
+   const fresh=fit||guideCore.acquireProposal(pixels,sw,sh);
+   points=fresh?.p||null;
+  }
+  const checked=sweepObservation(pixels,sw,sh,points);
+  const verdict=sweepCore.assess(checked,sideBaseline(side),coveredOn(side));
+  if(verdict.key!==key)return;
+  const metrics=captureMetrics(canvas),frameId=++frameCounter,capturedAt=new Date().toISOString();
+  const blob=await canvasBlob(canvas,'image/jpeg',.95);
+  if(!sweepMode()||sweepState.side!==side||sweepState.phase!=='active'||state.frames.has(stageId))return;
+  const cv={cornersDetect:points,cornersFull:points.map(p=>[p[0]*w/sw,p[1]*h/sh]),detectSize:{width:sw,height:sh},sourceSize:{width:w,height:h},
+   orientation:checked.orientation,quality:checked.quality,content:checked.content,score:null,plane:'advisory-sweep',jitterPx:null,
+   gate:{pass:false,reasons:['directional coverage sample; not strict capture gate']},
+   reliability:{state:'abstain',reliable:false,reasons:['unverified sweep candidate; review image and corners manually']},
+   independentBoundaryAgreement:null,frameId,capturedAt};
+  state.frames.set(stageId,{blob,url:URL.createObjectURL(blob),rectifiedBlob:null,rectifiedUrl:null,rectifiedSource:null,manualCorners:null,
+   metrics,cv,method:synthetic?'synthetic-demo':'camera',acquisition:'continuous_sweep',originalBytesPreserved:false,auto:true,
+   frameId,capturedAt,stage:stageId,transactionId:txn.transactionId,angle_confirmed_manually:false});
+  sweepState.used=true;saved=true;
+ }catch(e){alertCamera('Could not save this sample. Keep scanning or use manual capture.');}
+ finally{captureLock.end(txn);}
+ if(saved){
+  setSweepStage();updateSweepUI();saySweep('View collected','Keep sweeping around the card.');
+  if(navigator.vibrate)navigator.vibrate(20);
+  if(coveredOn(side).size===5)finishSweepSide(true);
+ }
+}
+function drawSweepRails(ctx,corners,rect,w,h){
+ if(!sweepMode()||sweepState.phase!=='active'||!corners)return;
+ const covered=coveredOn(sweepState.side),next=sweepCore.nextMissing(covered),keys=['top','right','bottom','left'];
+ const points=corners.map(p=>[rect.x+p[0]/w*rect.w,rect.y+p[1]/h*rect.h]);
+ ctx.save();ctx.lineWidth=3;ctx.lineCap='round';ctx.setLineDash([]);
+ for(let i=0;i<4;i++){
+  const a=points[i],b=points[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<10)continue;
+  const nx=dy/length*7,ny=-dx/length*7;
+  ctx.strokeStyle=covered.has(keys[i])?'#9fe8ae':keys[i]===next?'#efd5a3':'#ffffff55';
+  ctx.beginPath();ctx.moveTo(a[0]+dx*.13+nx,a[1]+dy*.13+ny);ctx.lineTo(a[0]+dx*.87+nx,a[1]+dy*.87+ny);ctx.stroke();
+ }
+ ctx.restore();
+}
+function initGradeReview(){
+ for(const id of ['gradeCentering','gradeCorners','gradeEdges','gradeSurface','gradeOverall']){
+  const sel=$(id);
+  const none=document.createElement('option');none.value='';none.textContent='Not assessed';sel.append(none);
+  for(let val=10;val>=1;val-=.5){
+   const opt=document.createElement('option');opt.value=String(val);opt.textContent=String(val);sel.append(opt);
+  }
+  sel.onchange=updateGradeReview;
+ }
+ $('gradeNotes').oninput=updateGradeReview;
+}
+function gradeAssessment(){
+ const number=id=>{const v=$(id).value;if(v==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=1&&n<=10&&Number.isInteger(n*2)?n:null;};
+ return {source:'user_self_assessment',centering:number('gradeCentering'),corners:number('gradeCorners'),edges:number('gradeEdges'),surface:number('gradeSurface'),overall:number('gradeOverall'),notes:$('gradeNotes').value.trim(),automated_grade:null};
+}
+function updateGradeReview(){
+ const a=gradeAssessment();
+ $('gradeResult').textContent=a.overall==null?'—':String(a.overall);
+ $('gradeStatus').textContent=a.overall==null?'No automated grade available':'Your estimate · not scanner-generated';
+}
+function resetGradeReview(){
+ for(const id of ['gradeCentering','gradeCorners','gradeEdges','gradeSurface','gradeOverall','gradeNotes'])$(id).value='';
+ updateGradeReview();
+}
 
 function setHidden(id, val) { $(id).hidden = val; }
 function stageLabel(s) { return (s.side === 'front' ? 'Front' : 'Back') + ' · ' + s.name; }
@@ -104,6 +311,7 @@ function update() {
   });
   $('reviewBtn').textContent = n === 10 ? 'Review complete scan' : 'Review captures (' + n + '/10)';
   updateCardDetailsState();
+  updateSweepUI();
 }
 
 function updateCamera() {
@@ -115,6 +323,7 @@ function updateCamera() {
   setHidden('demoCanvas', !state.demo || pending);
   setHidden('liveCanvas', !live || pending);
   resetGuidedLive();
+  sweepObserver.clear();
   setHidden('preview', !pending);
   setHidden('empty', live || pending);
   setHidden('cameraBadge', !live || pending);
@@ -127,6 +336,7 @@ function updateCamera() {
   $('cameraState').textContent = state.demo ? 'SYNTHETIC DEMO' : 'LIVE CAMERA';
   if (pending || !live) clearOverlay();
   if (!pending) closeCornerEditor();
+  updateSweepUI();
 }
 
 // UI only: render the existing CV decisions, never create another capture gate.
@@ -308,6 +518,7 @@ function stopCamera() {
 }
 
 function startDemo() {
+  if(state.frames.size&&!isDemoSession()){alertCamera('Start a new session to try the synthetic demo.');return;}
   stopCamera();
   state.demo = true;
   demoStart = performance.now();
@@ -339,6 +550,7 @@ function chooseStage(i) {
   }
   if (state.pending && !confirm('Discard this unsaved frame?')) return;
   clearPending();
+  state.mode='manual';
   state.index = i;
   tracker.reset();
   demoStart = performance.now();
@@ -610,6 +822,7 @@ async function capture(auto) {
 
 async function importPhoto(file) {
   if (!file) return;
+  state.mode='manual';updateSweepUI();
   const txn = captureLock.tryBegin({
     slotId: current().id,
     source: 'import',
@@ -900,23 +1113,24 @@ function showReview() {
   setHidden('homeBtn', false);
   setHidden('scanScreen', true);
   setHidden('reviewScreen', false);
-  $('reviewTitle').textContent = state.frames.size === 10 ? 'Scan complete' : 'Review your captures';
-  $('reviewDesc').textContent = state.frames.size + ' of 10 requested views saved. ' +
-    (state.frames.size === 10
-      ? 'Check each photo before exporting.'
-      : 'Select any view to capture or retake it. Partial exports are allowed.');
+  const continuous=sweepSession();
+  $('reviewTitle').textContent=continuous?(sweepState.finished.front&&sweepState.finished.back?'Scan review':'Partial scan review'):(state.frames.size===10?'Scan complete':'Review your captures');
+  $('reviewDesc').textContent=continuous?['front','back'].map(side=>sweepSideName(side)+' · '+Math.round(sweepCore.progress(coveredOn(side))*100)+'% coverage').join('   /   ')+(state.frames.size<10?' · Partial evidence':' · Directional evidence collected'):state.frames.size+' views saved. Review the image evidence before exporting.';
+  $('reviewEvidence').open=!continuous;
+  updateGradeReview();
   const grid = $('reviewGrid'); grid.replaceChildren();
   ['front', 'back'].forEach(side => {
     const section = document.createElement('section'); section.className = 'review-side';
     const header = document.createElement('div'); header.className = 'review-side-header';
     const title = document.createElement('h2'); title.textContent = side === 'front' ? 'Front side' : 'Back side';
     const count = document.createElement('span');
-    count.textContent = stages.filter(s => s.side === side && state.frames.has(s.id)).length + ' of 5 saved';
+    count.textContent = continuous?Math.round(sweepCore.progress(coveredOn(side))*100)+'% coverage':stages.filter(s => s.side === side && state.frames.has(s.id)).length + ' views saved';
     header.append(title, count);
     const row = document.createElement('div'); row.className = 'review-side-grid';
     stages.forEach((s, i) => {
       if (s.side !== side) return;
       const f = state.frames.get(s.id);
+      if(continuous&&!f)return;
       const b = document.createElement('button');
       b.className = 'review-card'; b.type = 'button';
       b.setAttribute('aria-label', (f ? 'View ' : 'Capture ') + stageLabel(s));
@@ -931,12 +1145,13 @@ function showReview() {
       const c = document.createElement('div'); c.className = 'caption';
       const name = document.createElement('strong'); name.textContent = s.name;
       const tag = document.createElement('span');
-      tag.textContent = f ? 'Saved · view' : 'Capture view';
+      tag.textContent = f ? (f.acquisition==='continuous_sweep'?'Sweep sample':'Saved · view') : 'Capture view';
       if (f) tag.className = 'saved';
       c.append(name, tag); b.append(t, c);
-      b.onclick = () => { if (f) openImageViewer(s, i, f); else { state.index = i; showScan(); } };
+      b.onclick = () => { if (f) openImageViewer(s, i, f); else { state.mode='manual'; state.index = i; showScan(); } };
       row.append(b);
     });
+    if(continuous&&coveredOn(side).size===0){const empty=document.createElement('p');empty.textContent='No scan images collected.';empty.className='muted';row.append(empty);}
     section.append(header, row); grid.append(section);
   });
   $('exportBtn').disabled = state.frames.size === 0;
@@ -947,7 +1162,7 @@ function showReview() {
 function openImageViewer(s, i, frame) {
   const dialog = $('imageDialog'), img = $('imageDetail'), viewport = $('imageViewport');
   $('imageTitle').textContent = stageLabel(s);
-  $('imageObservation').textContent = (frame.manualCorners ? 'Four corners set manually.' : frame.rectifiedSource === 'automatic_detection' ? 'Automatic corners accepted.' : 'Original photo only; no verified crop.') +
+  $('imageObservation').textContent = (frame.manualCorners ? 'Four corners set manually.' : frame.rectifiedSource === 'automatic_detection' ? 'Automatic corners accepted.' : frame.acquisition==='continuous_sweep'?'Continuous-scan candidate; not manually verified.':'Original photo only; no verified crop.') +
     ' Original and rectified images are capture evidence, not grading results.';
   const zoom = (on) => {
     viewport.classList.toggle('zoomed', on);
@@ -966,7 +1181,7 @@ function openImageViewer(s, i, frame) {
   $('imageOriginal').onclick = () => display(false);
   $('imageRectified').onclick = () => display(true);
   $('imageZoom').onclick = () => zoom(!viewport.classList.contains('zoomed'));
-  $('imageRetake').onclick = () => { dialog.close(); state.index = i; showScan(); };
+  $('imageRetake').onclick = () => { dialog.close(); state.mode='manual'; state.index = i; showScan(); };
   display(false); dialog.showModal();
 }
 $('closeImage').onclick = () => $('imageDialog').close();
@@ -997,12 +1212,13 @@ function showHome() {
   state.demo = false;
   stopCamera();
   const n = state.frames.size;
-  $('homeTitle').textContent = n === 10 ? 'Scan complete.' : n > 0 ? 'Continue your scan.' : 'Let’s get grails.';
-  $('homeSubtitle').textContent = n ? n + ' of 10 photos saved' : '10 guided photos · Front and back';
-  $('homeStartBtn').textContent = n === 10 ? 'Review scan' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
-  setHidden('homeUploadBtn', n === 10 || isDemoSession());
+  const done=n===10||(sweepState.finished.front&&sweepState.finished.back);
+  $('homeTitle').textContent = done ? (n===10?'Scan complete.':'Review your scan.') : n > 0 ? 'Continue your scan.' : 'Let’s get grails.';
+  $('homeSubtitle').textContent = n ? 'Scan evidence saved on your device' : 'Continuous scan · Front and back';
+  $('homeStartBtn').textContent = done ? 'Review scan' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
+  setHidden('homeUploadBtn', done || isDemoSession());
   setHidden('homeDemoBtn', n > 0);
-  setHidden('homeReviewBtn', n === 0 || n === 10);
+  setHidden('homeReviewBtn', n === 0 || done);
   setHidden('scanScreen', true);
   setHidden('reviewScreen', true);
   setHidden('homeBtn', true);
@@ -1018,6 +1234,7 @@ function reset() {
     if (f.rectifiedUrl) URL.revokeObjectURL(f.rectifiedUrl);
   });
   state.frames.clear();
+  state.mode='sweep';sweepState.side='front';sweepState.phase='active';sweepState.finished={front:false,back:false};sweepState.used=false;sweepObserver.clear();resetGradeReview();
   perf.reset(); // per-card/session telemetry, never carry samples over
   clearPending();
   state.index = 0;
@@ -1198,6 +1415,7 @@ function cvLoop(now) {
   const rect = displayedRect(srcW, srcH);
   drawLivePreview(src,srcW,srcH,rect);
   syncFrameGuide(rect);
+  if(sweepMode()&&sweepState.phase!=='active'){clearOverlay();return;}
   // Keep the camera and shutter responsive instead of running CV on every RAF.
   if(now-lastAnalyzeAt<150)return;
   lastAnalyzeAt=now;
@@ -1278,9 +1496,15 @@ function cvLoop(now) {
     }
   }
 
+  if(sweepMode()){
+    resetHold();
+    const supported=state.demo?(det?.corners||null):(draft?.p||(agreed?det?.corners:null));
+    if(supported&&outline!=='guide')drawSweepRails(octx,supported,rect,DETECT_W,detectH);
+    handleSweepFrame(src,srcW,srcH,img,DETECT_W,detectH,supported,now,state.demo);
+  }
   // Auto is still opt-in; a draft alone cannot trigger it. Require current
   // agreement and uninterrupted checks, then re-verify on the frozen frame.
-  if (gate.pass && reliability.reliable && agreed && $('autoCapture').checked && !captureLock.isBusy()) {
+  if (!sweepMode() && gate.pass && reliability.reliable && agreed && $('autoCapture').checked && !captureLock.isBusy()) {
     if(gatePassSince==null||lastGateFrame==null||now-lastGateFrame>350)gatePassSince=now;
     lastGateFrame=now;
     const progress=Math.min(1,(now-gatePassSince)/HOLD_MS);
@@ -1369,9 +1593,10 @@ async function buildExportPackage() {
         file: name,
         side: s.side,
         requested_position: s.key,
-        angle_confirmed_manually: true,
+        angle_confirmed_manually: !!f.angle_confirmed_manually,
         actual_angle_measured: false,
         source: f.method,
+        acquisition: f.acquisition||'manual_photo',
         captured_at: f.capturedAt,
         quality_observations: f.metrics,
         sha256: await sha(bytes),
@@ -1439,9 +1664,9 @@ async function buildExportPackage() {
     const liveSettings = track ? core.snapshotTrackSettings(track) : null;
     if (liveSettings && Object.keys(liveSettings).length) lastCameraSettings = liveSettings;
     const manifest = {
-      schema: 'black-label-360.capture.v0.4',
-      previous_schema: 'black-label-360.capture.v0.3',
-      scanner_version: 'atlas-v4.9-advisory-tracking-and-capture-verification',
+      schema: 'black-label-360.capture.v0.5',
+      previous_schema: 'black-label-360.capture.v0.4',
+      scanner_version: 'atlas-v5.0-continuous-sweep',
       device_performance: {
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,
@@ -1456,7 +1681,10 @@ async function buildExportPackage() {
         video_track_settings_source: track ? 'live track at export' : (lastCameraSettings ? 'preserved snapshot taken before stream stopped' : null),
         note: 'On-device pilot logging only. No grade or probability.'
       },
-      auto_capture_default: 'off, explicit opt-in only',
+      auto_capture_default: 'continuous mode collects unverified coverage candidates; strict manual-mode auto capture off',
+      capture_workflow:sweepSession()?'continuous_sweep':'manual_photos',
+      sweep_coverage:{front:Array.from(coveredOn('front')),back:Array.from(coveredOn('back')),front_finished:sweepState.finished.front,back_finished:sweepState.finished.back,calibrated_pose:false},
+      user_condition_assessment:gradeAssessment(),
       session_id: state.sessionId,
       exported_at: new Date().toISOString(),
       card_name: $('cardName').value.trim(),
@@ -1541,30 +1769,37 @@ $('closeCardDetails').onclick = $('doneCardDetails').onclick = () => $('cardDeta
 $('cardName').oninput = $('variant').oninput = updateCardDetailsState;
 $('homeBtn').onclick = showHome;
 $('homeStartBtn').onclick = () => {
-  if (state.frames.size === 10) { showReview(); return; }
+  if (state.frames.size===10||(sweepState.finished.front&&sweepState.finished.back)) {showReview();return;}
+  if(sweepMode()&&sweepState.phase!=='flip')setSweepStage();
   showScan();
   if (isDemoSession()) startDemo(); else startCamera();
 };
 $('homeUploadBtn').onclick = () => $('fileInput').click();
-$('homeDemoBtn').onclick = () => { showScan(); startDemo(); };
+$('homeDemoBtn').onclick = () => {state.mode='sweep';setSweepStage();showScan();startDemo();};
 $('homeReviewBtn').onclick = showReview;
-$('startBtn').onclick = startCamera;
+$('startBtn').onclick = () => isDemoSession()?startDemo():startCamera();
 $('demoBtn').onclick = startDemo;
 $('stopBtn').onclick = () => { stopCamera(); state.demo = false; updateCamera(); };
 $('captureBtn').onclick = () => capture(false);
 $('autoCapture').onchange = () => { resetHold(); updateShutterLabel(); };
+$('sweepFinish').onclick=()=>sweepState.phase==='flip'?startBackSweep():finishSweepSide();
+$('sweepManual').onclick=manualMode;
+$('sweepStop').onclick=()=>{sweepObserver.clear();stopCamera();state.demo=false;updateCamera();};
+$('switchScanMode').onclick=()=>sweepMode()?manualMode():startSweepMode();
 $('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => {
   const file = e.target.files[0];
   if (!file) return;
-  if (!$('homeScreen').hidden) showScan();
+  if(isDemoSession()){alertCamera('Start a new session before importing real card photos.');$('fileInput').value='';return;}
+  state.mode='manual';
+  if (!$('homeScreen').hidden) showScan();else{update();updateCamera();}
   importPhoto(file);
 };
 $('retakeBtn').onclick = () => clearPending();
 $('angleConfirm').onchange = e => { $('acceptBtn').disabled = !e.target.checked; };
 $('acceptBtn').onclick = accept;
 $('reviewBtn').onclick = showReview;
-$('backBtn').onclick = showScan;
+$('backBtn').onclick = ()=>sweepMode()?startSweepMode():showScan();
 $('exportBtn').onclick = exportZip;
 $('shareBtn').onclick = shareZip;
 if (!(navigator.canShare && (() => {
@@ -1582,6 +1817,7 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('beforeunload', e => {
   if (state.frames.size) { e.preventDefault(); e.returnValue = ''; }
 });
+initGradeReview();
 update();
 updateCamera();
 requestAnimationFrame(cvLoop);
