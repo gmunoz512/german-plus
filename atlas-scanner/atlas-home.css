@@ -224,3 +224,24 @@ body:has(.app.home-mode) {
 @media(prefers-reduced-motion:reduce) {
   .app.home-mode *, .app.home-mode *::before, .app.home-mode *::after {animation:none!important;transition:none!important}
 }
+/* Optical contrast and text legibility after live review. */
+.app.home-mode .brand strong{color:#fff;font-size:26px;-webkit-text-stroke:.25px currentColor}
+.app.home-mode .home-copy h1{font-size:clamp(36px,4.6vw,62px);color:#fff;-webkit-text-stroke:.28px currentColor}
+.app.home-mode #homeSubtitle{color:#e2e4dc;font-size:17px;-webkit-text-stroke:.24px currentColor}
+.app.home-mode .home-actions button{font-size:18px;-webkit-text-stroke:.23px currentColor}
+.app.home-mode .home-secondary-row button{font-size:16px;color:#f2f3eb}
+.app.home-mode .home-copy .home-privacy{color:#c3c7bb;font-size:12px;-webkit-text-stroke:.16px currentColor}
+.app.home-mode footer{color:#b4b9ac;font-size:11px;-webkit-text-stroke:.10px currentColor}
+@media(max-width:740px){
+ .app.home-mode .brand strong{font-size:23px}
+ .app.home-mode .home-copy h1{font-size:clamp(31px,9vw,44px)}
+ .app.home-mode #homeSubtitle{font-size:14px}
+ .app.home-mode .home-actions button{font-size:16px}
+ .app.home-mode .home-secondary-row button{font-size:14px}
+ .app.home-mode .home-copy .home-privacy{font-size:11px}
+ .app.home-mode footer{font-size:10px}
+}
+@media(max-width:360px){
+ .app.home-mode #homeSubtitle{font-size:12px}
+ .app.home-mode .home-secondary-row button{font-size:13px}
+}
