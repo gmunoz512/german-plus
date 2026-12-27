@@ -223,3 +223,8 @@ body{background:#0c0d0f}
  .corner-actions p{font-size:12px}
  .live-feedback{margin:4px 0 8px}
 }
+
+/* Atlas 4.9: hold indicator reflects actual uninterrupted strict gate. */
+.hold-progress{height:3px;margin:4px 0 8px;border-radius:3px;background:#ffffff19;overflow:hidden}
+.hold-progress::before{content:"";display:block;height:100%;width:var(--hold,0%);background:#9fe8ae;transition:width .12s linear}
+.hold-progress[hidden]{display:none}

@@ -45,9 +45,11 @@ const state = {
 const video = $('video'), preview = $('preview'), demoCanvas = $('demoCanvas');
 const current = () => stages[state.index];
 const DETECT_W = 320;
-const HOLD_MS = 400;
+const HOLD_MS = 750;
+const guideCore = window.AtlasGuide;
 
 const tracker = new core.Tracker();
+let previousDraft = null, draftStableFrames = 0, lastGateFrame = null;
 const captureLock = new core.CaptureLock();
 // Device performance logging for the physical pilot: detector ms per
 // live frame and live-loop fps, exported in the manifest. No grading.
@@ -143,6 +145,7 @@ function setLiveMessage(status, title, hint) {
   $('cameraBox').dataset.ready = String(status === 'pass');
 }
 function resetLivePresentation() {
+  resetHold();
   ['checkCorners','checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
   $('cameraBox').dataset.outline = 'guide';
   setLiveMessage('idle', 'Finding your card…', 'Keep all four corners visible.');
@@ -151,7 +154,7 @@ function resetLivePresentation() {
 function liveGeometryIssue(reasons) {
   if (reasons.some(r => /holder/.test(r))) return 'holder';
   if (reasons.some(r => /coverage/.test(r))) return 'coverage';
-  if (reasons.some(r => /inner printed frame|detection score|edge support|content not checked|blank/.test(r))) return 'edge';
+  if (reasons.some(r => /inner printed frame|detection score|edge support|content not checked|blank|boundary verification|detector disagreement/.test(r))) return 'edge';
   if (reasons.some(r => /stable|jitter/.test(r))) return 'unstable';
   return '';
 }
@@ -160,13 +163,57 @@ function updateShutterLabel() {
   $('shutterLabel').textContent = $('autoCapture').checked ? 'Auto on · tap' : 'Tap to capture';
 }
 
-function renderLivePresentation(corners, quality, gate, reliability) {
+function resetHold() {
+  gatePassSince=null;lastGateFrame=null;
+  $('holdProgress').hidden=true;
+  $('holdProgress').style.setProperty('--hold','0%');
+}
+function referencePoseFor(stage) {
+  if(stage.key==='straight')return null;
+  const f=state.frames.get(stage.side+'-straight');
+  const points=f?.manualCorners||(f&&hasTrustedGeometry(f.cv)?f.cv.cornersFull:null);
+  if(!points||!f.angle_confirmed_manually)return null;
+  const o=core.orientation(points);
+  // Reject a skewed reference; apply only a small advisory baseline.
+  return Math.abs(o.tiltX)<=.045&&Math.abs(o.tiltY)<=.045&&Math.abs(o.rollDeg)<=9
+    ? {tiltX:o.tiltX,tiltY:o.tiltY} : null;
+}
+function renderDraft(draft,quality,jitter,w,h) {
+  const box=$('cameraBox'),p=draft.p,orient=core.orientation(p);
+  box.dataset.outline='suggested';
+  setLiveCheck('checkCorners','warn','Estimated');
+  setLiveCheck('checkFocus',quality?.blurVariance>=60?'pass':'warn',quality?.blurVariance>=60?'Detail found':'Refocus');
+  setLiveCheck('checkGlare',quality?.glareFrac<=.06?'pass':'warn',quality?.glareFrac<=.06?'Within limit':'Check glare');
+  const cue=guideCore.poseCue(slotFor(current()),orient,referencePoseFor(current()));
+  setLiveCheck('checkPose',cue?'warn':'idle',cue?'Adjust':'Estimated');
+  if(p.some(q=>q[0]<w*.025||q[0]>w*.975||q[1]<h*.025||q[1]>h*.975)){
+    setLiveMessage('warn','Move back slightly','Leave space around every card edge.');
+  }else if(core.polygonArea(p)/(w*h)<.10) {
+    setLiveMessage('warn','Move closer','Keep the whole card visible.');
+  }else if(!quality||quality.blurVariance<60){
+    setLiveMessage('warn','Keep the image sharp','Hold still and let the camera focus.');
+  }else if(current().key==='straight'&&quality.glareFrac>.06){
+    setLiveMessage('warn','Reduce glare','Adjust the light, not the card angle.');
+  }else if(cue){
+    setLiveMessage('warn',cue.title,cue.hint);
+  }else if(jitter==null||jitter>4||draftStableFrames<2){
+    setLiveMessage('warn','Hold steady','Estimated outline · keep every edge visible.');
+  }else{
+    setLiveMessage('warn','Ready to review','Tap the shutter to verify the estimated corners.');
+  }
+}
+function boundariesAgree(a,b,w,h){
+  if(!a||!b||a.length!==4||b.length!==4)return false;
+  const limit=Math.max(4,Math.min(w,h)*.025);
+  return guideCore.meanCornerDistance(a,b)<=limit&&a.every((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])<=limit*1.8);
+}
+function renderLivePresentation(corners, quality, gate, reliability, orient) {
   const box = $('cameraBox');
   if (!corners || !quality) {
     box.dataset.outline = 'guide';
     ['checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
     setLiveCheck('checkCorners', 'warn', 'Not found');
-    setLiveMessage('warn', 'Card not detected', 'Take the photo, then set the four corners manually.');
+    setLiveMessage('warn', 'Finding your card…', 'Use a contrasting matte background. Manual shutter is available.');
     return;
   }
   const reasons = gate.reasons.concat(reliability.reasons);
@@ -181,7 +228,7 @@ function renderLivePresentation(corners, quality, gate, reliability) {
   setLiveCheck('checkGlare', geometry ? 'idle' : glare ? 'warn' : 'pass', geometry ? 'Waiting' : glare ? 'Reduce glare' : 'Within limit');
   setLiveCheck('checkPose', geometry ? 'idle' : pose ? 'warn' : 'pass', geometry ? 'Waiting' : pose ? 'Adjust tilt' : 'In window');
   if (pass) {
-    setLiveMessage('pass', 'Capture checks passed', $('autoCapture').checked ? 'Hold steady for auto capture.' : 'Press the shutter when ready.');
+    setLiveMessage('pass', $('autoCapture').checked ? 'Hold steady' : 'Ready to capture', $('autoCapture').checked ? 'Auto capture checks passed.' : 'Tap the shutter to review the photo.');
   } else if (geometry === 'holder') {
     setLiveMessage('warn', 'Possible holder edge', 'The scanner may be seeing the sleeve instead of the card. Keep the card safe; capture manually if needed.');
   } else if (geometry === 'coverage') {
@@ -195,7 +242,8 @@ function renderLivePresentation(corners, quality, gate, reliability) {
   } else if (glare) {
     setLiveMessage('warn', 'Reduce glare', 'Adjust the lighting while keeping the requested position.');
   } else if (pose) {
-    setLiveMessage('warn', 'Adjust card position', current().instruction);
+    const cue=guideCore.poseCue(slotFor(current()),orient,referencePoseFor(current()));
+    setLiveMessage('warn',cue?.title||'Adjust card position',cue?.hint||current().instruction);
   } else {
     setLiveMessage('warn', 'Manual verification needed', 'See advanced diagnostics. Manual capture is available.');
   }
@@ -388,7 +436,7 @@ function canvasBlob(canvas, type, quality) {
 }
 
 // Run the CV detector once on a full-size canvas (import path).
-function analyzeCanvas(canvas, stageId) {
+function analyzeCanvas(canvas, stageId, synthetic=false) {
   const detectH = Math.max(1, Math.round(DETECT_W * canvas.height / canvas.width));
   const dc = document.createElement('canvas');
   dc.width = DETECT_W; dc.height = detectH;
@@ -397,11 +445,17 @@ function analyzeCanvas(canvas, stageId) {
   const img = dctx.getImageData(0, 0, DETECT_W, detectH);
   const t0 = performance.now();
   const det = core.detectCard(img.data, DETECT_W, detectH);
+  const draft = !synthetic ? guideCore.acquireProposal(img.data,DETECT_W,detectH) : null;
   const ms = performance.now() - t0;
   if (!det) return null;
   const orient = core.orientation(det.corners);
   const quality = core.qualityMetrics(img.data, det.gray, DETECT_W, detectH, det.corners);
   const sx = canvas.width / DETECT_W, sy = canvas.height / detectH;
+  const reliability=core.assessReliability(det,0,quality);
+  if(!synthetic&&!boundariesAgree(det.corners,draft?.p,DETECT_W,detectH)){
+    reliability.reasons.push(draft?'detector disagreement; verify corners':'boundary verification unavailable');
+    reliability.reliable=false;reliability.state='abstain';
+  }
   return {
     cornersDetect: det.corners,
     cornersFull: det.corners.map(c => [c[0] * sx, c[1] * sy]),
@@ -416,7 +470,9 @@ function analyzeCanvas(canvas, stageId) {
     content: det.content,
     holderSuspect: det.holderSuspect,
     gate: core.slotGate(core.SLOTS.find(s => s.id === (stageId || current().id)), orient, quality, 0),
-    reliability: core.assessReliability(det, 0, quality)
+    reliability,
+    draftFull: draft ? draft.p.map(c=>[c[0]*sx,c[1]*sy]) : null,
+    independentBoundaryAgreement: synthetic ? null : boundariesAgree(det.corners,draft?.p,DETECT_W,detectH)
   };
 }
 
@@ -511,7 +567,7 @@ async function capture(auto) {
     canvas.getContext('2d').drawImage(src, 0, 0, w, h);
     const frameId = ++frameCounter;
     const capturedAt = new Date().toISOString();
-    const cv = analyzeCanvas(canvas, txn.slotId);
+    const cv = analyzeCanvas(canvas, txn.slotId, isDemo);
     if (cv) { cv.frameId = frameId; cv.capturedAt = capturedAt; }
     if (auto) {
       // Auto capture re-validates the actual snapshot, not the live-loop
@@ -612,16 +668,32 @@ function hasTrustedGeometry(cv) {
     cv.cornersFull.every(p => p[0] >= 0 && p[1] >= 0 &&
       p[0] < cv.sourceSize.width && p[1] < cv.sourceSize.height));
 }
+function refineFullPhoto(canvas,points) {
+  if(!validManualCorners(points,canvas.width,canvas.height))return null;
+  // Read directly from the immutable captured canvas, not live video or a
+  // warped derivative. Limit huge imports to preserve mobile memory.
+  if(canvas.width*canvas.height>18000000)return points;
+  try{
+    const rgba=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height).data;
+    const r=guideCore.refineQuad(rgba,canvas.width,canvas.height,points,
+      {radius:Math.max(5,Math.round(Math.min(canvas.width,canvas.height)*.018))});
+    if(r&&validManualCorners(r.p,canvas.width,canvas.height))return r.p;
+  }catch(e){}
+  return points;
+}
 function proposeManualCorners(frame) {
   const canvas=frame.analysisCanvas;
-  const scale=Math.min(1,320/Math.min(canvas.width,canvas.height),580/Math.max(canvas.width,canvas.height));
-  const dc=document.createElement('canvas');
-  dc.width=Math.round(canvas.width*scale);dc.height=Math.round(canvas.height*scale);
-  const ctx=dc.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(canvas,0,0,dc.width,dc.height);
-  const draft=window.AtlasGuide.guidedCornerProposal(ctx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);
-  const points=draft&&draft.p.map(p=>[p[0]*canvas.width/dc.width,p[1]*canvas.height/dc.height]);
-  return validManualCorners(points,canvas.width,canvas.height) ? points : null;
+  let points=frame.cv?.draftFull;
+  if(!points){
+    const scale=Math.min(1,320/Math.min(canvas.width,canvas.height),580/Math.max(canvas.width,canvas.height));
+    const dc=document.createElement('canvas');
+    dc.width=Math.max(1,Math.round(canvas.width*scale));dc.height=Math.max(1,Math.round(canvas.height*scale));
+    const ctx=dc.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(canvas,0,0,dc.width,dc.height);
+    const draft=guideCore.acquireProposal(ctx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);
+    points=draft&&draft.p.map(p=>[p[0]*canvas.width/dc.width,p[1]*canvas.height/dc.height]);
+  }
+  return refineFullPhoto(canvas,points);
 }
 function defaultCorners(frame) {
   const {width:w,height:h} = frame.analysisCanvas;
@@ -676,7 +748,7 @@ function drawCornerEditor() {
 function openCornerEditor(reset=false) {
   const f=state.pending;
   if (!f || !f.analysisCanvas) return;
-  editPoints = (reset ? defaultCorners(f) : f.manualCorners || (hasTrustedGeometry(f.cv) ? f.cv.cornersFull : f.guidedDraft || defaultCorners(f))).map(p=>p.slice());
+  editPoints = (reset ? defaultCorners(f) : f.manualCorners || f.guidedDraft || (hasTrustedGeometry(f.cv) ? f.cv.cornersFull : defaultCorners(f))).map(p=>p.slice());
   $('cornerEditor').hidden=false;
   $('cameraBox').dataset.editing='true';
   $('cornerEditButtons').hidden=false;
@@ -697,6 +769,7 @@ function prepareCornerReview() {
   }
   else {
     // Show the automatic outline on the picture when entering review.
+    f.guidedDraft=refineFullPhoto(f.analysisCanvas,f.cv.cornersFull);
     editPoints=f.cv.cornersFull.map(p=>p.slice());
     drawCornerEditor(); editPoints=null;
   }
@@ -1044,48 +1117,68 @@ function drawLivePreview(src,srcW,srcH,rect) {
   c.style.width=rect.w+'px';c.style.height=rect.h+'px';
   c.getContext('2d').drawImage(src,0,0,w,h);
 }
-let guidedWorker=null,guidedJob=null,guidedResult=null,guidedSequence=0,guidedLastRequest=0;
+let guidedWorker=null,guidedJob=null,guidedResult=null,guidedSequence=0,guidedLastRequest=-Infinity;
+let activeDraft=null,activeSince=0;
 function resetGuidedLive(){
-  guidedSequence++;guidedResult=null;guidedJob=null;guidedLastRequest=0;
+  guidedSequence++;guidedResult=null;guidedJob=null;guidedLastRequest=-Infinity;
+  activeDraft=null;activeSince=0;previousDraft=null;draftStableFrames=0;
+  resetHold();
   if(guidedWorker){guidedWorker.terminate();guidedWorker=null;}
 }
-function fingerprint(data,w,h){
-  const values=[];
-  for(let y=1;y<15;y++)for(let x=1;x<10;x++){
-    const i=(Math.floor(y*h/15)*w+Math.floor(x*w/10))*4;
-    values.push((data[i]+data[i+1]+data[i+2])/3);
-  }
-  return values;
-}
-function sameView(a,b){
+function sameCardPixels(a,b,w,h,p){
+  // Verify region-local samples. A global scene fingerprint can miss a
+  // small moving card inside a large static background.
   if(!a||!b||a.length!==b.length)return false;
-  let diff=0,n=0;
-  for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);diff+=d;n+=d>15;}
-  return diff/a.length<4.5&&n/a.length<.08;
+  let diff=0,high=0,n=0;
+  for(let y=1;y<=9;y++)for(let x=1;x<=7;x++){
+    const u=x/8,v=y/10;
+    const xx=Math.round((1-v)*((1-u)*p[0][0]+u*p[1][0])+v*((1-u)*p[3][0]+u*p[2][0]));
+    const yy=Math.round((1-v)*((1-u)*p[0][1]+u*p[1][1])+v*((1-u)*p[3][1]+u*p[2][1]));
+    if(xx<0||yy<0||xx>=w||yy>=h)return false;
+    const i=(yy*w+xx)*4,d=(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]))/3;
+    diff+=d;high+=d>22;n++;
+  }
+  return n>0&&diff/n<7&&high/n<.12;
 }
 function guidedLiveDraft(data,w,h,now){
   if(typeof Worker==='undefined')return null;
-  const sig=fingerprint(data,w,h);
   if(!guidedWorker){
     try{
-      guidedWorker=new Worker('atlas-guide.js?v=4.8');
-      guidedWorker.onmessage=e=>{
-        if(!guidedJob||e.data.id!==guidedJob.id)return;
-        guidedResult={...guidedJob,proposal:e.data.proposal,received:performance.now()};
+      guidedWorker=new Worker('atlas-guide.js?v=4.9');
+      const worker=guidedWorker;
+      worker.onmessage=e=>{
+        if(guidedWorker!==worker||!guidedJob||e.data.id!==guidedJob.id)return;
+        guidedResult={...guidedJob,proposal:e.data.proposal};
         guidedJob=null;
       };
-      guidedWorker.onerror=()=>{resetGuidedLive();};
+      worker.onerror=()=>{if(guidedWorker===worker)resetGuidedLive();};
     }catch(e){return null;}
   }
-  if(!guidedJob&&now-guidedLastRequest>=220){
+  // A hung worker must not stall the scanner indefinitely.
+  if(guidedJob&&now-guidedJob.requested>1500){resetGuidedLive();return null;}
+  if(!guidedJob&&now-guidedLastRequest>=200){
     guidedLastRequest=now;
-    guidedJob={id:++guidedSequence,w,h,sig,stage:current().id,requested:now};
+    guidedJob={id:++guidedSequence,w,h,data,stage:current().id,requested:now};
     guidedWorker.postMessage({id:guidedJob.id,w,h,data});
   }
-  const r=guidedResult;
-  // Never use a past outline on a different stage, dimension or moved card.
-  if(!r||r.stage!==current().id||r.w!==w||r.h!==h||now-r.requested>650||!sameView(r.sig,sig))return null;
-  return r.proposal;
+  let currentDraft=null;
+  const r=guidedResult;guidedResult=null; // consume each worker result at most once
+  if(r&&r.stage===current().id&&r.w===w&&r.h===h&&now-r.requested<800){
+    if(r.proposal){
+      const fit=guideCore.refineQuad(data,w,h,r.proposal.p);
+      // Weak local fit is still an estimated only suggestion when the
+      // card pixels are unchanged. Never reuse it on a changed frame.
+      if((fit&&guideCore.meanCornerDistance(r.proposal.p,fit.p)<Math.min(w,h)*.035)||sameCardPixels(r.data,data,w,h,r.proposal.p)){
+        currentDraft=fit||r.proposal;activeSince=now;
+      }
+    }else{activeDraft=null;}
+  }
+  if(!currentDraft&&activeDraft&&now-activeSince<900&&activeDraft.w===w&&activeDraft.h===h){
+    currentDraft=guideCore.refineQuad(data,w,h,activeDraft.p);
+  }
+  if(!currentDraft){activeDraft=null;previousDraft=null;draftStableFrames=0;return null;}
+  activeDraft={...currentDraft,w,h};
+  return currentDraft;
 }
 let lastAnalyzeAt=-Infinity;
 const detectCanvas = document.createElement('canvas');
@@ -1094,7 +1187,7 @@ let cvFrame = 0;
 function cvLoop(now) {
   requestAnimationFrame(cvLoop);
   const live = (state.stream && video.readyState >= 2) || state.demo;
-  if (!live || state.pending || $('scanScreen').hidden) return;
+  if (!live || state.pending || $('scanScreen').hidden || captureLock.isBusy()) return;
   if (state.demo) drawDemo(now);
 
   const src = state.demo ? demoCanvas : video;
@@ -1123,67 +1216,45 @@ function cvLoop(now) {
   perf.recordLoopFrame(now);
 
   const tracked = tracker.update(det ? det.corners : null);
-  const orient = tracked.corners ? core.orientation(tracked.corners) : null;
+  const orient = det ? core.orientation(det.corners) : null;
   const quality = (det && tracked.corners)
-    ? core.qualityMetrics(img.data, det.gray, DETECT_W, detectH, tracked.corners)
+    ? core.qualityMetrics(img.data, det.gray, DETECT_W, detectH, det.corners)
     : null;
   const slot = slotFor(current());
   const gate = core.slotGate(slot, orient, quality, tracked.jitterPx);
   const reliability = core.assessReliability(det, tracked.jitterPx, quality);
-  renderLivePresentation(tracked.corners, quality, gate, reliability);
-
-  const liveFrameId = ++frameCounter;
-  if (!det || !tracked.corners) {
-    // Tracking loss: clear overlay, gate timer and lastCV immediately.
-    // No stale quad, no stale quality, no auto capture from old state.
-    lastCV = null;
-    gatePassSince = null;
-    clearOverlay();
+  const draft=!state.demo?guidedLiveDraft(img.data,DETECT_W,detectH,now):null;
+  const agreed=state.demo || boundariesAgree(det?.corners,draft?.p,DETECT_W,detectH);
+  if(!agreed){
+    reliability.reasons.push(draft?'detector disagreement; verify corners':'boundary verification unavailable');
+    reliability.reliable=false;reliability.state='abstain';
   }
-  lastCV = det && tracked.corners ? {
-    frameId: liveFrameId,
-    cornersDetect: tracked.corners,
-    cornersFull: tracked.corners.map(c => [c[0] * srcW / DETECT_W, c[1] * srcH / detectH]),
-    detectSize: { width: DETECT_W, height: detectH },
-    sourceSize: { width: srcW, height: srcH },
-    score: det.score,
-    plane: det.plane,
-    orientation: orient,
-    quality,
-    jitterPx: tracked.jitterPx,
-    detectMs: ms,
-    content: det.content,
-    holderSuspect: det.holderSuspect,
-    gate,
-    reliability
-  } : null;
-
-  // Overlay quad mapped through object-fit:contain.
-  const overlay = $('overlay');
-  overlay.width = Math.round(rect.boxW);
-  overlay.height = Math.round(rect.boxH);
-  const octx = overlay.getContext('2d');
-  octx.clearRect(0, 0, overlay.width, overlay.height);
-  let outline = $('cameraBox').dataset.outline;
-  let displayCorners=tracked.corners;
-  if(outline==='guide'&&!state.demo&&current().key==='straight'&&
-    !reliability.reasons.some(r=>/holder|blank/.test(r))){
-    const draft=guidedLiveDraft(img.data,DETECT_W,detectH,now);
-    if(draft){
-      const minCover=Math.min(...draft.edges.map(e=>e.coverage));
-      const avgCover=draft.edges.reduce((n,e)=>n+e.coverage,0)/4;
-      const nearFrame=draft.p.some(p=>p[0]<DETECT_W*.025||p[0]>DETECT_W*.975||
-        p[1]<detectH*.025||p[1]>detectH*.975);
-      if(nearFrame){
-        setLiveMessage('warn','Move back slightly','Keep a margin around all four card edges.');
-      }else if(minCover>=.55&&avgCover>=.69){
-        outline='suggested';displayCorners=draft.p;
-        $('cameraBox').dataset.outline=outline;
-        setLiveCheck('checkCorners','warn','Estimated');
-        setLiveMessage('warn','Estimated outline','Take the photo to verify the four corners. Auto capture is not enabled by this outline.');
-      }
-    }
-  }else if(guidedWorker){resetGuidedLive();}
+  renderLivePresentation(tracked.corners, quality, gate, reliability, orient);
+  const liveFrameId=++frameCounter;
+  if (!det || !tracked.corners) {
+    lastCV=null;resetHold();clearOverlay();
+  }
+  lastCV=det&&tracked.corners?{frameId:liveFrameId,cornersDetect:tracked.corners,
+    cornersFull:tracked.corners.map(c=>[c[0]*srcW/DETECT_W,c[1]*srcH/detectH]),
+    detectSize:{width:DETECT_W,height:detectH},sourceSize:{width:srcW,height:srcH},
+    score:det.score,plane:det.plane,orientation:orient,quality,jitterPx:tracked.jitterPx,
+    detectMs:ms,content:det.content,holderSuspect:det.holderSuspect,gate,reliability}:null;
+  // Draw current-frame guide independently from the conservative crop gate.
+  const overlay=$('overlay');overlay.width=Math.round(rect.boxW);overlay.height=Math.round(rect.boxH);
+  const octx=overlay.getContext('2d');octx.clearRect(0,0,overlay.width,overlay.height);
+  let outline=$('cameraBox').dataset.outline,displayCorners=det?.corners||null;
+  if(draft&&outline!=='ready'&&outline!=='candidate'){
+    const draftQuality=core.qualityMetrics(img.data,core.rgbaToGray(img.data,DETECT_W,detectH),DETECT_W,detectH,draft.p);
+    const content=core.contentMetrics(img.data,DETECT_W,detectH,draft.p);
+    // Never suppress obvious blank rectangles by styling them as found cards.
+    if(!content.blankSuspect){
+      const jitter=previousDraft?guideCore.meanCornerDistance(previousDraft,draft.p):null;
+      draftStableFrames=jitter!=null&&jitter<=4?draftStableFrames+1:0;previousDraft=draft.p;
+      renderDraft(draft,draftQuality,jitter,DETECT_W,detectH);
+      outline='suggested';displayCorners=draft.p;
+    }else{previousDraft=null;draftStableFrames=0;}
+  }
+  if(!state.demo&&!draft&&outline==='guide')setLiveMessage('warn','Finding your card…','Use a contrasting matte background. Manual shutter is available.');
   if (displayCorners && outline !== 'guide') {
     octx.beginPath();
     displayCorners.forEach((c, i) => {
@@ -1198,7 +1269,7 @@ function cvLoop(now) {
     octx.stroke();
     if (outline === 'ready') {
       octx.fillStyle = octx.strokeStyle;
-      tracked.corners.forEach(c => {
+      displayCorners.forEach(c => {
         octx.beginPath();
         octx.arc(rect.x + c[0] / DETECT_W * rect.w,
                  rect.y + c[1] / detectH * rect.h, 3, 0, Math.PI * 2);
@@ -1207,23 +1278,23 @@ function cvLoop(now) {
     }
   }
 
-  // Auto capture gate: all checks pass, held for HOLD_MS.
-  if (gate.pass && reliability.reliable && $('autoCapture').checked && !captureLock.isBusy()) {
-    if (gatePassSince == null) gatePassSince = now;
-    if (now - gatePassSince >= HOLD_MS) {
-      gatePassSince = null;
-      capture(true);
-    }
-  } else {
-    gatePassSince = null;
-  }
-
+  // Auto is still opt-in; a draft alone cannot trigger it. Require current
+  // agreement and uninterrupted checks, then re-verify on the frozen frame.
+  if (gate.pass && reliability.reliable && agreed && $('autoCapture').checked && !captureLock.isBusy()) {
+    if(gatePassSince==null||lastGateFrame==null||now-lastGateFrame>350)gatePassSince=now;
+    lastGateFrame=now;
+    const progress=Math.min(1,(now-gatePassSince)/HOLD_MS);
+    $('holdProgress').hidden=false;$('holdProgress').style.setProperty('--hold',Math.round(progress*100)+'%');
+    if(progress>=1){resetHold();capture(true);}
+  }else{resetHold();}
   cvFrame++;
   if (cvFrame % 5 === 0) {
     const el = $('cvStatus');
-    if (!tracked.corners) {
+    if (!tracked.corners && !draft) {
       el.innerHTML = '<strong>No card corners detected.</strong> ' +
         'Use a contrasting matte background, card out of sleeve, all four corners in frame.';
+    } else if (!det) {
+      el.textContent='Estimated guide found. Automatic capture remains unavailable; verify corners on the photo.';
     } else {
       el.innerHTML =
         (!reliability.reliable
@@ -1323,6 +1394,7 @@ async function buildExportPackage() {
           source_size: f.cv.sourceSize,
           detection_score: f.cv.score,
           segmentation_plane: f.cv.plane,
+          independent_boundary_agreement: f.cv.independentBoundaryAgreement ?? null,
           relative_orientation_estimate: {
             tilt_x_relative: f.cv.orientation.tiltX,
             tilt_y_relative: f.cv.orientation.tiltY,
@@ -1369,7 +1441,7 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.4',
       previous_schema: 'black-label-360.capture.v0.3',
-      scanner_version: 'atlas-v4.8-aligned-preview-and-guide-draft',
+      scanner_version: 'atlas-v4.9-advisory-tracking-and-capture-verification',
       device_performance: {
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,
@@ -1480,7 +1552,7 @@ $('startBtn').onclick = startCamera;
 $('demoBtn').onclick = startDemo;
 $('stopBtn').onclick = () => { stopCamera(); state.demo = false; updateCamera(); };
 $('captureBtn').onclick = () => capture(false);
-$('autoCapture').onchange = updateShutterLabel;
+$('autoCapture').onchange = () => { resetHold(); updateShutterLabel(); };
 $('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => {
   const file = e.target.files[0];
