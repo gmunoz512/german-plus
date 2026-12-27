@@ -735,7 +735,7 @@ function showHome() {
   stopCamera();
   const n = state.frames.size;
   $('homeTitle').textContent = n === 10 ? 'Scan complete.' : n > 0 ? 'Continue your scan.' : 'Scan a card.';
-  $('homeSubtitle').textContent = n ? n + ' of 10 photos saved' : '10 photos · Front and back';
+  $('homeSubtitle').textContent = n ? n + ' of 10 photos saved' : '10 guided photos · Front and back';
   $('homeStartBtn').textContent = n === 10 ? 'Review scan' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
   setHidden('homeUploadBtn', n === 10 || isDemoSession());
   setHidden('homeDemoBtn', n > 0);
