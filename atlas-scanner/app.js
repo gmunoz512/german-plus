@@ -121,6 +121,7 @@ function updateCamera() {
   setHidden('confirmControls', !pending);
   $('cameraState').textContent = state.demo ? 'SYNTHETIC DEMO' : 'LIVE CAMERA';
   if (pending || !live) clearOverlay();
+  if (!pending) closeCornerEditor();
 }
 
 // UI only: render the existing CV decisions, never create another capture gate.
@@ -162,7 +163,7 @@ function renderLivePresentation(corners, quality, gate, reliability) {
     box.dataset.outline = 'guide';
     ['checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
     setLiveCheck('checkCorners', 'warn', 'Not found');
-    setLiveMessage('warn', 'Card not detected', 'Keep all four corners in view on a contrasting background.');
+    setLiveMessage('warn', 'Card not detected', 'Take the photo, then set the four corners manually.');
     return;
   }
   const reasons = gate.reasons.concat(reliability.reasons);
@@ -183,9 +184,9 @@ function renderLivePresentation(corners, quality, gate, reliability) {
   } else if (geometry === 'coverage') {
     setLiveMessage('warn', 'Adjust card size', 'Center the whole card in the guide with space around every edge.');
   } else if (geometry === 'edge') {
-    setLiveMessage('warn', 'Card border uncertain', 'Use an uncluttered, contrasting background and keep the true card edges visible.');
+    setLiveMessage('warn', 'Card border uncertain', 'Tap the shutter now. You can set the four corners on the photo.');
   } else if (geometry === 'unstable') {
-    setLiveMessage('warn', 'Card outline unstable', 'Hold the camera and card steady.');
+    setLiveMessage('warn', 'Card outline unstable', 'Hold steady, or take a photo and set the corners manually.');
   } else if (blur) {
     setLiveMessage('warn', 'Adjust focus', 'Keep the card sharp and avoid movement.');
   } else if (glare) {
@@ -341,7 +342,7 @@ function showQuality(m, cv) {
       m.focus_variance < 18]
   ];
   if (cv && cv.cornersFull) {
-    rows.push(['Card corners', '4 corners detected', false]);
+    rows.push(['Card corners', hasTrustedGeometry(cv) ? '4 automatic corners found' : 'Automatic corners uncertain; check manually', !hasTrustedGeometry(cv)]);
     rows.push(['Relative orientation (uncalibrated)',
       'tiltX ' + cv.orientation.tiltX.toFixed(3) +
       ', tiltY ' + cv.orientation.tiltY.toFixed(3) +
@@ -438,12 +439,18 @@ async function makePending(opts) {
   const { blob, analysisCanvas, method, originalBytesPreserved, originalFileName, auto, frameId, capturedAt, stageId, transactionId } = opts;
   const metrics = captureMetrics(analysisCanvas);
   const cv = opts.cv !== undefined ? opts.cv : analyzeCanvas(analysisCanvas, stageId);
-  const rectifiedBlob = await makeRectified(analysisCanvas, cv);
+  // An abstaining detector is useful diagnostics, not an authorized crop.
+  // Only use a trusted geometry or a user's explicitly applied corner set.
+  const geometryTrusted = hasTrustedGeometry(cv);
+  const rectifiedBlob = geometryTrusted ? await makeRectified(analysisCanvas, cv) : null;
   clearPending();
   state.pending = {
     blob,
     url: URL.createObjectURL(blob),
     rectifiedBlob,
+    rectifiedSource: rectifiedBlob ? 'automatic_detection' : null,
+    manualCorners: null,
+    analysisCanvas,
     rectifiedUrl: rectifiedBlob ? URL.createObjectURL(rectifiedBlob) : null,
     metrics,
     cv,
@@ -462,6 +469,7 @@ async function makePending(opts) {
   preview.src = state.pending.url;
   showQuality(metrics, cv);
   updateCamera();
+  prepareCornerReview();
   if (navigator.vibrate) navigator.vibrate(30);
 }
 
@@ -591,8 +599,215 @@ async function importPhoto(file) {
   }
 }
 
+// ---------- captured-photo corner correction ----------
+// Guide-local straight line proposals: choose strongest continuous opposing edge profiles.
+function guidedCornerProposal(rgba,w,h){
+const gh=Math.min(h*.76,w*.86/(63/88)),gw=gh*63/88, cx=w/2,cy=h/2;
+// Precompute directional contrast once; sampling each candidate is cheap.
+const horizontal=new Float32Array(w*h),vertical=new Float32Array(w*h);
+for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++){
+ let pos=(y*w+x)*4,hc=0,vc=0;
+ for(let c=0;c<3;c++){
+ let l=0,r=0,u=0,d=0;
+ for(let k=2;k<=4;k++){l+=rgba[pos-k*4+c];r+=rgba[pos+k*4+c];u+=rgba[pos-k*w*4+c];d+=rgba[pos+k*w*4+c]}
+ hc=Math.max(hc,Math.abs(l-r)/3);vc=Math.max(vc,Math.abs(u-d)/3)
+ }
+ horizontal[y*w+x]=Math.min(hc,55);vertical[y*w+x]=Math.min(vc,55)
+}
+function contrast(x,y,verticalEdge){
+ x=Math.round(x);y=Math.round(y);
+ if(x<4||x>=w-4||y<4||y>=h-4)return 0;
+ return (verticalEdge?horizontal:vertical)[y*w+x]
+}
+function edgeScan(vertical,side){
+let center=(vertical?cx:cy), half=(vertical?gw:gh)*.5, span=(vertical?gh:gw)*.36, along=vertical?cy:cx;
+let candidates=[];
+for(let off=half*.64;off<=half*1.10;off+=2){
+ let intercept=center+side*off;
+ for(let slope=-.19;slope<=.19;slope+=.025){
+ let vals=[],strong=0,t=0;
+ for(let v=-span;v<=span;v+=4){
+ let pos=intercept+slope*v;
+ let val=vertical?contrast(pos,along+v,true):contrast(along+v,pos,false);vals.push(val);strong+=val>=15;t+=val;
+ }
+ vals.sort((a,b)=>a-b);
+ // lower quantile favors actual continuous edge, not print features
+ let score=t/vals.length*.45+vals[Math.floor(vals.length*.25)]*.55+strong/vals.length*10;
+ candidates.push({intercept,slope,score,coverage:strong/vals.length})
+ }
+}
+ candidates.sort((a,b)=>b.score-a.score)
+ return candidates.slice(0,12)
+}
+let sides=[edgeScan(false,-1),edgeScan(true,1),edgeScan(false,1),edgeScan(true,-1)]
+function ix(H,V){let x=(V.intercept+V.slope*(H.intercept-cy-H.slope*cx))/(1-V.slope*H.slope);return [x,H.intercept+H.slope*(x-cx)]}
+let best=null;
+for (let top of sides[0].slice(0,6))for(let right of sides[1].slice(0,6))for(let bottom of sides[2].slice(0,6))for(let left of sides[3].slice(0,6)){
+let p=[ix(top,left),ix(top,right),ix(bottom,right),ix(bottom,left)];
+if(p.some(q=>q[0]<2||q[0]>w-3||q[1]<2||q[1]>h-3))continue;
+let dw=(right.intercept-left.intercept),dh=(bottom.intercept-top.intercept),aspect=dw/dh;
+if(aspect<.53||aspect>.88)continue;
+let score=top.score+right.score+bottom.score+left.score-35*(Math.abs(Math.log(aspect/(63/88))))-12*(Math.abs(top.slope-bottom.slope)+Math.abs(left.slope-right.slope));
+if(!best||score>best.score)best={p,score,edge:[top,right,bottom,left].map(x=>[x.score,x.coverage])};
+}
+// Require evidence on every side. This is a draft, never a capture gate.
+return best && best.edge.every(e=>e[1]>=.46) && best.edge.reduce((a,e)=>a+e[1],0)/4>=.66 ? best : null
+}
+
+
+let editPoints = null;
+function hasTrustedGeometry(cv) {
+  // Crop only when the detector actually trusts the boundary. Blur/glare
+  // are still reported separately, and never bypass the automatic gate.
+  return !!(cv && cv.cornersFull && cv.reliability &&
+    !liveGeometryIssue(cv.reliability.reasons) &&
+    cv.cornersFull.every(p => p[0] >= 0 && p[1] >= 0 &&
+      p[0] < cv.sourceSize.width && p[1] < cv.sourceSize.height));
+}
+function proposeManualCorners(frame) {
+  const canvas=frame.analysisCanvas;
+  const scale=Math.min(1,320/Math.min(canvas.width,canvas.height),580/Math.max(canvas.width,canvas.height));
+  const dc=document.createElement('canvas');
+  dc.width=Math.round(canvas.width*scale);dc.height=Math.round(canvas.height*scale);
+  const ctx=dc.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(canvas,0,0,dc.width,dc.height);
+  const draft=guidedCornerProposal(ctx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);
+  const points=draft&&draft.p.map(p=>[p[0]*canvas.width/dc.width,p[1]*canvas.height/dc.height]);
+  return validManualCorners(points,canvas.width,canvas.height) ? points : null;
+}
+function defaultCorners(frame) {
+  const {width:w,height:h} = frame.analysisCanvas;
+  const ch = Math.min(h * .72, w * .81 / core.CARD_ASPECT);
+  const cw = ch * core.CARD_ASPECT;
+  return [[(w-cw)/2,(h-ch)/2],[(w+cw)/2,(h-ch)/2],[(w+cw)/2,(h+ch)/2],[(w-cw)/2,(h+ch)/2]];
+}
+function validManualCorners(points, w, h) {
+  if (!points || points.length !== 4 || points.some(p => p.length !== 2 ||
+      !p.every(Number.isFinite) || p[0]<0 || p[1]<0 || p[0]>=w || p[1]>=h)) return false;
+  let sum = 0;
+  for (let i=0;i<4;i++) {
+    const a=points[i],b=points[(i+1)%4],c=points[(i+2)%4];
+    if (Math.hypot(b[0]-a[0], b[1]-a[1]) < Math.min(w,h)*.025) return false;
+    if ((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]) <= 0) return false;
+    sum += a[0]*b[1]-a[1]*b[0];
+  }
+  return sum/2 >= w*h*.025;
+}
+function updateAcceptText() {
+  $('acceptBtn').textContent = state.pending && state.pending.rectifiedBlob ? 'Save & continue →' : 'Save photo only →';
+}
+function closeCornerEditor() {
+  editPoints = null;
+  $('cornerEditor').hidden = true;
+  $('cameraBox').dataset.editing = 'false';
+  $('cornerEditButtons').hidden = true;
+  $('editCornersBtn').hidden = false;
+  clearOverlay();
+}
+function drawCornerEditor() {
+  const f = state.pending;
+  if (!f || !editPoints) return;
+  const {width:w,height:h} = f.analysisCanvas;
+  const r = displayedRect(w,h);
+  if (!r.w || !r.h) return;
+  const canvas = $('overlay');
+  canvas.width = Math.round(r.boxW); canvas.height = Math.round(r.boxH);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const points = editPoints.map(p => [r.x+p[0]/w*r.w,r.y+p[1]/h*r.h]);
+  const valid = validManualCorners(editPoints,w,h);
+  ctx.beginPath(); points.forEach((p,i)=>i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
+  ctx.strokeStyle = valid ? '#f5d695' : '#ef7777'; ctx.lineWidth=2; ctx.stroke();
+  points.forEach((p,i)=>{
+    const button=$('corner'+i);
+    button.style.left=p[0]+'px';button.style.top=p[1]+'px';
+  });
+  $('applyCornersBtn').disabled = !valid;
+}
+function openCornerEditor(reset=false) {
+  const f=state.pending;
+  if (!f || !f.analysisCanvas) return;
+  editPoints = (reset ? defaultCorners(f) : f.manualCorners || (hasTrustedGeometry(f.cv) ? f.cv.cornersFull : f.guidedDraft || defaultCorners(f))).map(p=>p.slice());
+  $('cornerEditor').hidden=false;
+  $('cameraBox').dataset.editing='true';
+  $('cornerEditButtons').hidden=false;
+  $('editCornersBtn').hidden=true;
+  $('cornerNotice').textContent='Drag each gold dot onto the actual card corner, then tap Use corners. You can also save the original only.';
+  drawCornerEditor();
+}
+function prepareCornerReview() {
+  closeCornerEditor();
+  const f=state.pending;
+  $('confirmTitle').textContent='Review photo';
+  $('confirmHint').textContent='Check all four corners, sharpness and the requested angle.';
+  $('cornerNotice').textContent=f.rectifiedBlob ? 'Automatic outline found. Adjust corners if needed.' : 'Automatic corners not verified. Set them manually, or save the original without a crop.';
+  updateAcceptText();
+  if (!f.rectifiedBlob) {
+    try { f.guidedDraft=proposeManualCorners(f); } catch(e) { f.guidedDraft=null; }
+    openCornerEditor();
+  }
+  else {
+    // Show the automatic outline on the picture when entering review.
+    editPoints=f.cv.cornersFull.map(p=>p.slice());
+    drawCornerEditor(); editPoints=null;
+  }
+}
+async function applyManualCorners() {
+  const f=state.pending;
+  if (!f || !editPoints || !validManualCorners(editPoints,f.analysisCanvas.width,f.analysisCanvas.height)) return;
+  const txn=captureLock.tryBegin({slotId:f.stage,source:'manual-corners',startedAt:new Date().toISOString()});
+  if (!txn) return;
+  const points=editPoints.map(p=>p.slice());
+  $('applyCornersBtn').disabled=true; $('acceptBtn').disabled=true; $('retakeBtn').disabled=true;
+  try {
+    const blob=await makeRectified(f.analysisCanvas,{cornersFull:points});
+    if (!blob) throw Error('Could not apply these corners.');
+    if (state.pending!==f) return;
+    if (f.rectifiedUrl) URL.revokeObjectURL(f.rectifiedUrl);
+    f.rectifiedBlob=blob;f.rectifiedUrl=URL.createObjectURL(blob);f.rectifiedSource='manual_user_confirmed';f.manualCorners=points;
+    closeCornerEditor();
+    $('cornerNotice').textContent='Manual corners applied. The full original photo is also preserved.';
+    updateAcceptText();
+  } catch (e) {
+    $('cornerNotice').textContent='Could not apply corners. Adjust them or save the original only.';
+  } finally {
+    captureLock.end(txn);
+    $('retakeBtn').disabled=false;
+    $('applyCornersBtn').disabled=false;
+    $('acceptBtn').disabled=!$('angleConfirm').checked;
+  }
+}
+function moveCorner(i,x,y) {
+  if (!editPoints || !state.pending) return;
+  const {width:w,height:h}=state.pending.analysisCanvas;
+  editPoints[i]=[Math.max(0,Math.min(w-1,x)),Math.max(0,Math.min(h-1,y))];
+  drawCornerEditor();
+}
+for(let i=0;i<4;i++) {
+  const el=$('corner'+i);
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);e.preventDefault()};
+  el.onpointermove=e=>{
+    if(!el.hasPointerCapture(e.pointerId)||!editPoints||!state.pending)return;
+    const box=$('overlay').getBoundingClientRect(), {width:w,height:h}=state.pending.analysisCanvas;
+    const r=displayedRect(w,h);
+    moveCorner(i,(e.clientX-box.left-r.x)/r.w*w,(e.clientY-box.top-r.y)/r.h*h);
+  };
+  el.onkeydown=e=>{
+    if(!editPoints)return;
+    const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!dir)return;e.preventDefault();const step=e.shiftKey?10:2;
+    moveCorner(i,editPoints[i][0]+dir[0]*step,editPoints[i][1]+dir[1]*step);
+  };
+}
+$('editCornersBtn').onclick=()=>openCornerEditor();
+$('resetCornersBtn').onclick=()=>openCornerEditor(true);
+$('applyCornersBtn').onclick=applyManualCorners;
+window.addEventListener('resize',()=>{ if(editPoints) drawCornerEditor(); });
+preview.addEventListener('load',()=>{ if(editPoints) drawCornerEditor(); });
+
 function accept() {
-  if (!state.pending || !$('angleConfirm').checked) return;
+  if (!state.pending || !$('angleConfirm').checked || captureLock.isBusy()) return;
+  if (editPoints && state.pending.rectifiedBlob && !confirm('Save using the previously applied corners? Tap Use corners first to apply your current edits.')) return;
   // Save under the transaction slot frozen at capture start, even if
   // UI state moved during async processing.
   const pendingStage = state.pending.stage;
@@ -602,7 +817,10 @@ function accept() {
     if (old.rectifiedUrl) URL.revokeObjectURL(old.rectifiedUrl);
   }
   const frame = state.pending;
+  closeCornerEditor();
   frame.angle_confirmed_manually = true;
+  delete frame.guidedDraft;
+  delete frame.analysisCanvas; // retained only while editing, not for all saved views
   state.frames.set(pendingStage, frame);
   state.pending = null;
   preview.removeAttribute('src');
@@ -684,7 +902,7 @@ function showReview() {
 function openImageViewer(s, i, frame) {
   const dialog = $('imageDialog'), img = $('imageDetail'), viewport = $('imageViewport');
   $('imageTitle').textContent = stageLabel(s);
-  $('imageObservation').textContent = (frame.cv && frame.cv.cornersFull ? 'Four corners detected.' : 'Corners not detected.') +
+  $('imageObservation').textContent = (frame.manualCorners ? 'Four corners set manually.' : frame.rectifiedSource === 'automatic_detection' ? 'Automatic corners accepted.' : 'Original photo only; no verified crop.') +
     ' Original and rectified images are capture evidence, not grading results.';
   const zoom = (on) => {
     viewport.classList.toggle('zoomed', on);
@@ -1018,6 +1236,7 @@ async function buildExportPackage() {
           sha256: await sha(rBytes),
           derivative: true,
           size: { width: 315, height: 440 },
+          corners_source: f.rectifiedSource,
           note: 'Perspective-warped derivative for analysis. Not an original frame.'
         };
       }
@@ -1087,6 +1306,7 @@ async function buildExportPackage() {
           gate_passed: f.cv.gate.pass,
           gate_reasons: f.cv.gate.reasons
         } : null,
+        manual_corners: f.manualCorners ? { source: 'user_confirmed', corners_full_res: f.manualCorners, source_size: { width: f.metrics.width, height: f.metrics.height } } : null,
         rectified
       });
     }
@@ -1097,7 +1317,7 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.4',
       previous_schema: 'black-label-360.capture.v0.3',
-      scanner_version: 'atlas-v4.0-pilot-corrections',
+      scanner_version: 'atlas-v4.7-manual-corner-correction',
       device_performance: {
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,

@@ -181,3 +181,22 @@ body{background:#0c0d0f}
 @media(max-height:640px) and (max-width:520px){
  .camera[data-mode="live"]{height:clamp(225px,46dvh,350px)}
 }
+
+/* Atlas 4.7: manual correction on the captured original, not live tracking. */
+.camera[data-mode="photo"]{height:clamp(340px,57dvh,610px);background:#090a0c}
+.corner-editor{position:absolute;inset:0;z-index:4;pointer-events:none}
+.corner-editor[hidden]{display:none}
+.corner-handle{position:absolute;width:46px;height:46px;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;display:grid;place-items:center;touch-action:none;pointer-events:auto;cursor:grab}
+.corner-handle::after{content:"";width:15px;height:15px;border:2px solid #fff;background:#d4b477;border-radius:50%;box-shadow:0 0 0 2px #0b0c0e,0 1px 10px #0009}
+.corner-handle:active::after,.corner-handle:focus-visible::after{width:20px;height:20px;background:#fff}
+.corner-handle:active{cursor:grabbing}
+.camera[data-editing="true"] .photo-badge{visibility:hidden}
+.corner-actions{display:grid;gap:8px;margin:10px 0 12px}
+.corner-actions p{font-size:13px;line-height:1.4;color:var(--muted);margin:0}
+.corner-actions .button-row[hidden]{display:none}
+.corner-actions .button{min-height:42px}
+@media(max-width:520px){
+ .camera[data-mode="photo"]{height:clamp(260px,48dvh,490px)}
+ .action-dock{position:static;backdrop-filter:none}
+ .capture-main:has(.camera[data-mode="live"]) .live-message>span:last-child{flex-basis:100%;padding-left:14px}
+}
