@@ -630,6 +630,9 @@ function showReview() {
   clearPending();
   stopCamera();
   state.demo = false;
+  setHidden('homeScreen', true);
+  $('atlasApp').classList.remove('home-mode');
+  setHidden('homeBtn', false);
   setHidden('scanScreen', true);
   setHidden('reviewScreen', false);
   $('reviewTitle').textContent = state.frames.size === 10 ? 'Scan complete' : 'Review your captures';
@@ -705,6 +708,9 @@ $('closeImage').onclick = () => $('imageDialog').close();
 $('imageDialog').addEventListener('close', () => $('imageDetail').removeAttribute('src'));
 
 function showScan() {
+  setHidden('homeScreen', true);
+  $('atlasApp').classList.remove('home-mode');
+  setHidden('homeBtn', false);
   setHidden('reviewScreen', true);
   setHidden('scanScreen', false);
   update();
@@ -712,6 +718,33 @@ function showScan() {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+// UI navigation only. Returning home retains saved captures and stops the camera.
+function isDemoSession() {
+  return state.frames.size > 0 && Array.from(state.frames.values()).every(f => f.method === 'synthetic-demo');
+}
+function showHome() {
+  if (state.starting || captureLock.isBusy()) {
+    alertCamera('Please wait for the current camera or capture action to finish.');
+    return;
+  }
+  if (state.pending && !confirm('Discard this unsaved frame? Your saved views will stay.')) return;
+  clearPending();
+  state.demo = false;
+  stopCamera();
+  const n = state.frames.size;
+  $('homeTitle').textContent = n === 10 ? 'Scan complete.' : n > 0 ? 'Continue your scan.' : 'Scan a card.';
+  $('homeSubtitle').textContent = n ? n + ' of 10 photos saved' : '10 photos · Front and back';
+  $('homeStartBtn').textContent = n === 10 ? 'Review scan' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
+  setHidden('homeUploadBtn', n === 10 || isDemoSession());
+  setHidden('homeDemoBtn', n > 0);
+  setHidden('homeReviewBtn', n === 0 || n === 10);
+  setHidden('scanScreen', true);
+  setHidden('reviewScreen', true);
+  setHidden('homeBtn', true);
+  $('atlasApp').classList.add('home-mode');
+  setHidden('homeScreen', false);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
 function reset() {
   if (captureLock.isBusy()) return;
   if (state.frames.size && !confirm('Start a new scan? Export this one first if you want to keep it.')) return;
@@ -729,7 +762,7 @@ function reset() {
   $('researchConsent').checked = false;
   $('rightsConsent').checked = false;
   $('exportStatus').textContent = '';
-  showScan();
+  showHome();
 }
 
 // ---------- live CV loop ----------
@@ -1134,12 +1167,26 @@ async function shareZip() {
   }
 }
 
+$('homeBtn').onclick = showHome;
+$('homeStartBtn').onclick = () => {
+  if (state.frames.size === 10) { showReview(); return; }
+  showScan();
+  if (isDemoSession()) startDemo(); else startCamera();
+};
+$('homeUploadBtn').onclick = () => $('fileInput').click();
+$('homeDemoBtn').onclick = () => { showScan(); startDemo(); };
+$('homeReviewBtn').onclick = showReview;
 $('startBtn').onclick = startCamera;
 $('demoBtn').onclick = startDemo;
 $('stopBtn').onclick = () => { stopCamera(); state.demo = false; updateCamera(); };
 $('captureBtn').onclick = () => capture(false);
 $('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
-$('fileInput').onchange = e => importPhoto(e.target.files[0]);
+$('fileInput').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!$('homeScreen').hidden) showScan();
+  importPhoto(file);
+};
 $('retakeBtn').onclick = () => clearPending();
 $('angleConfirm').onchange = e => { $('acceptBtn').disabled = !e.target.checked; };
 $('acceptBtn').onclick = accept;
