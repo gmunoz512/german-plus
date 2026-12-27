@@ -161,3 +161,23 @@ body{background:#0c0d0f}
 }
 @media(max-width:350px){.tool-state{display:none}.scan-tool{padding:7px 8px}.scan-tool:not(:first-of-type) .chevron{margin-left:auto}}
 @media(max-height:740px) and (max-width:520px){.camera{height:clamp(192px,34dvh,310px)}.camera-empty .camera-glyph{display:grid}.camera-empty{gap:6px}}
+
+/* Atlas 4.3: full-height live workspace and feed-aligned static target. */
+.camera[data-mode="live"]{height:clamp(360px,62dvh,650px);background:#090a0c}
+.camera video,.camera img,#demoCanvas{inset:0;object-position:center}
+.camera[data-mode="live"] .guide-card{height:0;width:0;max-width:none;aspect-ratio:auto;border:0;box-shadow:none;border-radius:0}
+.camera[data-mode="live"] .guide-card span{width:23px;height:23px;border-color:#fff;border-width:2px;filter:drop-shadow(0 1px 2px #000)}
+.camera[data-feed="waiting"] .guide-card,.camera[data-outline="candidate"] .guide-card,.camera[data-outline="ready"] .guide-card{visibility:hidden}
+.camera[data-mode="live"] .camera-badge{font-variant:normal;letter-spacing:0;backdrop-filter:none;padding:6px 8px}
+.shutter-label{white-space:nowrap;font-size:10px;line-height:1.2}
+@media(max-width:520px){
+ .camera[data-mode="live"]{height:clamp(244px,51dvh,530px)}
+ .capture-main:has(.camera[data-mode="live"]) .scan-heading{margin-bottom:7px}
+ .capture-main:has(.camera[data-mode="live"]) .scan-heading h1{font-size:23px}
+ .capture-main:has(.camera[data-mode="live"]) .scan-tools{margin-bottom:7px}
+ .camera[data-mode="live"] .guide-card span{width:19px;height:19px}
+ .live-feedback .live-message{min-height:48px}
+}
+@media(max-height:640px) and (max-width:520px){
+ .camera[data-mode="live"]{height:clamp(225px,46dvh,350px)}
+}

@@ -72,25 +72,6 @@ function update() {
   resetLivePresentation();
   $('progressText').textContent = n * 10 + '%';
   $('progressBar').style.width = n * 10 + '%';
-  $('tiltIndicator').textContent = s.side === 'back' && s.key === 'straight' ? '↻' : s.cue;
-  const ring = $('scanRing'); ring.replaceChildren();
-  for (let i = 0; i < 40; i++) {
-    const segment = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    const a = (i * 9 - 90) * Math.PI / 180, group = Math.floor(i / 4);
-    segment.setAttribute('x1', 150 + Math.cos(a) * 137);
-    segment.setAttribute('y1', 150 + Math.sin(a) * 137);
-    segment.setAttribute('x2', 150 + Math.cos(a) * 145);
-    segment.setAttribute('y2', 150 + Math.sin(a) * 145);
-    segment.setAttribute('stroke-linecap', 'round');
-    segment.setAttribute('stroke-width', group === state.index ? '3.8' : '2.7');
-    segment.setAttribute('stroke',
-      state.frames.has(stages[group].id) ? '#d6bc80' :
-      group === state.index ? '#fff1c4' : '#ffffff70');
-    ring.append(segment);
-  }
-  $('guideBottom').textContent = s.side === 'back' && s.key === 'straight' ? 'FLIP CARD · ALIGN BACK SIDE' : s.cue
-    ? 'TILT ' + s.key.toUpperCase() + ' · KEEP CARD VISIBLE'
-    : 'KEEP THE CARD INSIDE THE FRAME';
   const steps = $('steps'); steps.replaceChildren();
   ['front', 'back'].forEach(side => {
     const group = document.createElement('div'); group.className = 'step-group';
@@ -124,6 +105,9 @@ function update() {
 
 function updateCamera() {
   const live = !!state.stream || state.demo, pending = !!state.pending;
+  $('cameraBox').dataset.mode = pending ? 'photo' : live ? 'live' : 'empty';
+  $('cameraBox').dataset.feed = 'waiting';
+  updateShutterLabel();
   setHidden('video', !state.stream || pending);
   setHidden('demoCanvas', !state.demo || pending);
   setHidden('preview', !pending);
@@ -156,36 +140,58 @@ function setLiveMessage(status, title, hint) {
 }
 function resetLivePresentation() {
   ['checkCorners','checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
+  $('cameraBox').dataset.outline = 'guide';
   setLiveMessage('idle', 'Finding your card…', 'Keep all four corners visible.');
 }
+// Presentation only: classify existing detector reasons, not a new capture gate.
+function liveGeometryIssue(reasons) {
+  if (reasons.some(r => /holder/.test(r))) return 'holder';
+  if (reasons.some(r => /coverage/.test(r))) return 'coverage';
+  if (reasons.some(r => /inner printed frame|detection score|edge support|content not checked|blank/.test(r))) return 'edge';
+  if (reasons.some(r => /stable|jitter/.test(r))) return 'unstable';
+  return '';
+}
+
+function updateShutterLabel() {
+  $('shutterLabel').textContent = $('autoCapture').checked ? 'Auto on · tap' : 'Tap to capture';
+}
+
 function renderLivePresentation(corners, quality, gate, reliability) {
+  const box = $('cameraBox');
   if (!corners || !quality) {
+    box.dataset.outline = 'guide';
     ['checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
     setLiveCheck('checkCorners', 'warn', 'Not found');
     setLiveMessage('warn', 'Card not detected', 'Keep all four corners in view on a contrasting background.');
     return;
   }
   const reasons = gate.reasons.concat(reliability.reasons);
-  const includes = (pattern) => reasons.some(reason => pattern.test(reason));
+  const includes = pattern => reasons.some(reason => pattern.test(reason));
+  const geometry = liveGeometryIssue(reasons);
   const blur = includes(/blurry/), glare = includes(/glare/);
-  const pose = includes(/tilt [XY]|rotated/), unstable = includes(/stable|jitter/);
-  const cornerIssue = includes(/holder|detection score|edge support|coverage|content not checked|blank|inner printed frame/);
-  setLiveCheck('checkCorners', cornerIssue ? 'warn' : 'pass', cornerIssue ? 'Check edges' : '4 detected');
-  setLiveCheck('checkFocus', blur ? 'warn' : 'pass', blur ? 'Refocus' : 'Detail found');
-  setLiveCheck('checkGlare', glare ? 'warn' : 'pass', glare ? 'Reduce glare' : 'Within limit');
-  setLiveCheck('checkPose', pose || unstable ? 'warn' : 'pass', pose ? 'Adjust tilt' : unstable ? 'Hold steady' : 'In window');
-  if (gate.pass && reliability.reliable) {
+  const pose = includes(/tilt [XY]|rotated/);
+  const pass = gate.pass && reliability.reliable;
+  box.dataset.outline = geometry ? 'guide' : pass ? 'ready' : 'candidate';
+  setLiveCheck('checkCorners', geometry ? 'warn' : 'pass', geometry === 'unstable' ? 'Unstable' : geometry ? 'Uncertain' : '4 detected');
+  setLiveCheck('checkFocus', geometry ? 'idle' : blur ? 'warn' : 'pass', geometry ? 'Waiting' : blur ? 'Refocus' : 'Detail found');
+  setLiveCheck('checkGlare', geometry ? 'idle' : glare ? 'warn' : 'pass', geometry ? 'Waiting' : glare ? 'Reduce glare' : 'Within limit');
+  setLiveCheck('checkPose', geometry ? 'idle' : pose ? 'warn' : 'pass', geometry ? 'Waiting' : pose ? 'Adjust tilt' : 'In window');
+  if (pass) {
     setLiveMessage('pass', 'Capture checks passed', $('autoCapture').checked ? 'Hold steady for auto capture.' : 'Press the shutter when ready.');
-  } else if (cornerIssue) {
-    setLiveMessage('warn', 'Check card framing', 'Verify the outer edges, background and visible print content.');
+  } else if (geometry === 'holder') {
+    setLiveMessage('warn', 'Possible holder edge', 'The scanner may be seeing the sleeve instead of the card. Keep the card safe; capture manually if needed.');
+  } else if (geometry === 'coverage') {
+    setLiveMessage('warn', 'Adjust card size', 'Center the whole card in the guide with space around every edge.');
+  } else if (geometry === 'edge') {
+    setLiveMessage('warn', 'Card border uncertain', 'Use an uncluttered, contrasting background and keep the true card edges visible.');
+  } else if (geometry === 'unstable') {
+    setLiveMessage('warn', 'Card outline unstable', 'Hold the camera and card steady.');
   } else if (blur) {
     setLiveMessage('warn', 'Adjust focus', 'Keep the card sharp and avoid movement.');
   } else if (glare) {
     setLiveMessage('warn', 'Reduce glare', 'Adjust the lighting while keeping the requested position.');
   } else if (pose) {
     setLiveMessage('warn', 'Adjust card position', current().instruction);
-  } else if (unstable) {
-    setLiveMessage('warn', 'Hold steady', 'Keep the card and camera still.');
   } else {
     setLiveMessage('warn', 'Manual verification needed', 'See advanced diagnostics. Manual capture is available.');
   }
@@ -771,10 +777,22 @@ function clearOverlay() {
 
 // Displayed rect of an object-fit:contain source inside the camera box.
 function displayedRect(srcW, srcH) {
-  const box = $('cameraBox').getBoundingClientRect();
+  // The overlay and source share the same inner box, excluding the outer border.
+  const box = $('overlay').getBoundingClientRect();
   const scale = Math.min(box.width / srcW, box.height / srcH);
   const w = srcW * scale, h = srcH * scale;
   return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h, boxW: box.width, boxH: box.height };
+}
+
+// The static target fits the actual visible video, not the letterboxed container.
+function syncFrameGuide(rect) {
+  if (!rect.w || !rect.h) return;
+  const height = Math.floor(Math.min(rect.h * 0.76, rect.w * 0.86 / core.CARD_ASPECT));
+  const guide = $('guideCard');
+  const width = Math.floor(height * core.CARD_ASPECT);
+  if (guide.style.width !== width + 'px') guide.style.width = width + 'px';
+  if (guide.style.height !== height + 'px') guide.style.height = height + 'px';
+  $('cameraBox').dataset.feed = 'ready';
 }
 
 function drawDemo(now) {
@@ -835,7 +853,7 @@ function cvLoop(now) {
   const src = state.demo ? demoCanvas : video;
   const srcW = state.demo ? demoCanvas.width : video.videoWidth;
   const srcH = state.demo ? demoCanvas.height : video.videoHeight;
-  if (!srcW) return;
+  if (!srcW || !srcH) return;
 
   const detectH = Math.max(1, Math.round(DETECT_W * srcH / srcW));
   detectCanvas.width = DETECT_W;
@@ -890,11 +908,13 @@ function cvLoop(now) {
   // Overlay quad mapped through object-fit:contain.
   const overlay = $('overlay');
   const rect = displayedRect(srcW, srcH);
+  syncFrameGuide(rect);
   overlay.width = Math.round(rect.boxW);
   overlay.height = Math.round(rect.boxH);
   const octx = overlay.getContext('2d');
   octx.clearRect(0, 0, overlay.width, overlay.height);
-  if (tracked.corners) {
+  const outline = $('cameraBox').dataset.outline;
+  if (tracked.corners && quality && outline !== 'guide') {
     octx.beginPath();
     tracked.corners.forEach((c, i) => {
       const x = rect.x + c[0] / DETECT_W * rect.w;
@@ -902,16 +922,19 @@ function cvLoop(now) {
       if (i === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
     });
     octx.closePath();
-    octx.strokeStyle = gate.pass && reliability.reliable ? '#9fe8ae' : '#e5cf9b';
-    octx.lineWidth = 2.5;
+    octx.strokeStyle = outline === 'ready' ? '#9fe8ae' : '#e5cf9b';
+    octx.lineWidth = 2;
+    octx.setLineDash(outline === 'ready' ? [] : [6, 5]);
     octx.stroke();
-    octx.fillStyle = octx.strokeStyle;
-    tracked.corners.forEach(c => {
-      octx.beginPath();
-      octx.arc(rect.x + c[0] / DETECT_W * rect.w,
-               rect.y + c[1] / detectH * rect.h, 4, 0, Math.PI * 2);
-      octx.fill();
-    });
+    if (outline === 'ready') {
+      octx.fillStyle = octx.strokeStyle;
+      tracked.corners.forEach(c => {
+        octx.beginPath();
+        octx.arc(rect.x + c[0] / DETECT_W * rect.w,
+                 rect.y + c[1] / detectH * rect.h, 3, 0, Math.PI * 2);
+        octx.fill();
+      });
+    }
   }
 
   // Auto capture gate: all checks pass, held for HOLD_MS.
@@ -1185,6 +1208,7 @@ $('startBtn').onclick = startCamera;
 $('demoBtn').onclick = startDemo;
 $('stopBtn').onclick = () => { stopCamera(); state.demo = false; updateCamera(); };
 $('captureBtn').onclick = () => capture(false);
+$('autoCapture').onchange = updateShutterLabel;
 $('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => {
   const file = e.target.files[0];
