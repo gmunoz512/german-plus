@@ -38,23 +38,23 @@
       if(!inside(x,y,halfW,halfH,.055)) continue;
       const edge = Math.min(halfW-Math.abs(x),halfH-Math.abs(y));
       const inner = Math.min(.61-Math.abs(x),.88-Math.abs(y));
-      if(edge < .022 || Math.abs(inner)<.013) {
-        add(x,y,0, xi%4===0?1:0,.76+rand()*.22, .93+rand()*.43);
-      } else if (rand()<.51) {
-        add(x,y,0,rand()<.15?1:0,.09+rand()*.28,.53+rand()*.42);
+      if(edge < .030 || Math.abs(inner)<.015) {
+        add(x,y,0, xi%4===0?1:0,.89+rand()*.10, 1.18+rand()*.55);
+      } else if (rand()<.78) {
+        add(x,y,0,rand()<.15?1:0,.24+rand()*.39,.70+rand()*.58);
       }
-      if(edge<.022 && (xi+yi)%2===0) add(x,y,-.038,1,.42+rand()*.22,.7);
+      if(edge<.022 && (xi+yi)%2===0) add(x,y,-.038,1,.54+rand()*.25,.95);
     }
   }
   // Draw original card artwork as dotted lines, arcs and a faceted orbital sigil.
   const line = (ax,ay,bx,by,kind=1,opacity=.85,space=.012) => {
     const n=Math.max(2,Math.ceil(Math.hypot(bx-ax,by-ay)/space));
-    for(let k=0;k<=n;k++){const t=k/n;add(ax+(bx-ax)*t,ay+(by-ay)*t,.008,kind,opacity*(.78+rand()*.22),.8+rand()*.35)}
+    for(let k=0;k<=n;k++){const t=k/n;add(ax+(bx-ax)*t,ay+(by-ay)*t,.008,kind,opacity*(.86+rand()*.14),1.08+rand()*.47)}
   };
   const poly = (p,kind=1,opacity=.8) => p.forEach((a,i)=>{if(i)line(...p[i-1],...a,kind,opacity)});
   const arc = (cx,cy,rx,ry,a,b,kind=1,opacity=.75) => {
     const n=Math.max(4,Math.ceil((b-a)*Math.max(rx,ry)/.013));
-    for(let i=0;i<=n;i++){let t=a+(b-a)*i/n;add(cx+Math.cos(t)*rx,cy+Math.sin(t)*ry,.012,kind,opacity*(.65+rand()*.35),.8)}
+    for(let i=0;i<=n;i++){let t=a+(b-a)*i/n;add(cx+Math.cos(t)*rx,cy+Math.sin(t)*ry,.012,kind,opacity*(.83+rand()*.17),1.05)}
   };
   // Fine borders, abstract card illustration and short simulated design elements.
   line(-.52,-.75,.46,-.75,1,.72);
@@ -125,7 +125,7 @@
     for(const p of points){
       const q=project(p.x,p.y,p.z),near=Math.max(0,1-Math.abs(p.y-scan)/.092);
       const cls=near>.16?2:p.kind;
-      batches[cls].push([q[0],q[1],p.size*q[2]*(.86+near*.32)*clamp(scale/115,.80,1.4),Math.min(1,p.opacity*(.87+.13*Math.cos(slow*.85+p.phase)) + near*.34)]);
+      batches[cls].push([q[0],q[1],p.size*q[2]*(.86+near*.32)*clamp(scale/108,1.05,1.65),Math.min(1,p.opacity*(.94+.06*Math.cos(slow*.85+p.phase)) + near*.34)]);
     }
     for(const p of debris){
       const q=project(p.x+.014*Math.sin(slow*.38+p.phase),p.y,p.z);
@@ -141,7 +141,7 @@
     ctx.globalAlpha=1;
     // Crisp front edge of the scanning plane; avoid overpowering the card.
     ctx.beginPath();ctx.moveTo(quad[3][0],quad[3][1]);ctx.lineTo(quad[2][0],quad[2][1]);
-    ctx.strokeStyle=LIME;ctx.lineWidth=1.25;
+    ctx.strokeStyle=LIME;ctx.lineWidth=1.5;
     ctx.shadowColor=LIME;ctx.shadowBlur=5;ctx.stroke();ctx.shadowBlur=0;
     wrapper.dataset.rendered='true';
   }
