@@ -1,247 +1,160 @@
-/* Atlas 4.4 — original point-cloud home experience. Scan workspace is unchanged. */
-body:has(.app.home-mode) {
-  background-color:#070809;
-  background-image:radial-gradient(circle at center,#eeefd71d .56px,transparent .78px);
-  background-size:15px 15px;
+/* ATLAS / GRAILS — 4.6. Purposeful editorial composition and
+   one immersive optical stage. Scope: home only; scan UI unchanged. */
+body:has(.app.home-mode){background:#090b0a}
+.app.home-mode{
+  --home-lime:#d6fa61;--home-gold:#e5be79;--home-white:#f6f5ed;
+  --home-muted:#bdc1b7;--home-line:#30342c;
+  --home-type:"Geist Pixel Circle",ui-monospace,monospace;
+  font-family:var(--home-type);font-weight:500;font-synthesis:none;
+  max-width:1280px;min-height:100vh;min-height:100svh;
+  padding:0 clamp(24px,5vw,72px) max(12px,env(safe-area-inset-bottom));
 }
-.app.home-mode {
-  --home-lime:#d6fa61;
-  --home-gold:#e3bd76;
-  --home-type:"Geist Pixel Circle", ui-monospace, monospace;
-  font-family:var(--home-type);
-  font-weight:500;
-  font-synthesis:none;
-  max-width:1160px;
-  min-height:100vh;
-  min-height:100svh;
-  padding:0 clamp(20px,4vw,52px) max(12px,env(safe-area-inset-bottom));
+.app.home-mode .top{min-height:72px;margin:0;border-bottom:1px solid #272a25}
+.app.home-mode .brand strong{
+  font:500 26px/1 var(--home-type);color:var(--home-white);
+  letter-spacing:-.04em;-webkit-text-stroke:.25px currentColor;
 }
-.app.home-mode .top {
-  border:0;
-  min-height:72px;
-  margin:0;
+.app.home-mode .brand strong span{
+  font:inherit;letter-spacing:-.04em;color:var(--home-gold);margin-left:8px
 }
-.app.home-mode .brand strong {
-  font:500 24px/1 var(--home-type);
-  color:#f5f3e9;
-  letter-spacing:-.04em;
+.app.home-mode .help-btn{
+  display:grid;place-items:center;width:42px;min-width:42px;height:42px;
+  border:1px solid #55594e;border-radius:2px;
+  padding:0;background:transparent;color:var(--home-white);
+  font:500 20px/1 var(--home-type);
 }
-.app.home-mode .brand strong span {
-  font:inherit;
-  color:var(--home-gold);
-  margin-left:7px;
-  letter-spacing:-.04em;
+.app.home-mode .help-label{display:none}
+.app.home-mode .help-btn:hover{border-color:var(--home-lime);color:var(--home-lime)}
+.app.home-mode .home-screen{
+  min-height:0;flex:1;display:flex;justify-content:center;align-items:center;
+  padding:28px 0 32px;
 }
-.app.home-mode .help-btn {
-  width:42px;min-width:42px;height:42px;
-  border:1px solid #9b9f99;border-radius:0;
-  padding:0;
-  display:grid;place-items:center;
-  background:#07080980;
-  color:#efefe8;
-  font:500 19px/1 var(--home-type);
+.app.home-mode .home-content{
+  width:100%;display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr);
+  grid-template-areas:"copy visual";gap:clamp(28px,5vw,76px);align-items:center;text-align:left;
 }
-.app.home-mode .help-label {display:none}
-.app.home-mode .help-btn:hover {border-color:var(--home-lime);color:var(--home-lime)}
-.app.home-mode .home-screen {
-  flex:1;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  padding:12px 0 18px;
-  min-height:0;
+.home-feature{
+  grid-area:visual;min-width:0;width:100%;margin:0;
+  border:1px solid var(--home-line);border-radius:3px;
+  overflow:hidden;background:#0b0e0c;
 }
-.app.home-mode .home-content {
-  display:grid;
-  width:100%;
-  grid-template-columns:minmax(0,1.2fr) minmax(0,.88fr);
-  gap:clamp(20px,5vw,76px);
-  align-items:center;
-  text-align:left;
+.home-visual{
+  position:relative;width:100%;height:clamp(340px,57vh,575px);
+  min-width:0;overflow:hidden;isolation:isolate;touch-action:pan-y;
+  background-color:#0a0d0b;
+  background-image:radial-gradient(circle,#c1ceb222 .57px,transparent .75px),radial-gradient(ellipse at 50% 48%,#1b241681 0%,transparent 69%);
+  background-size:11px 11px,100% 100%;
 }
-.home-visual {
-  position:relative;
-  width:100%;
-  height:clamp(330px,59vh,600px);
-  min-width:0;
-  overflow:hidden;
-  isolation:isolate;
-  touch-action:pan-y;
-}
-#homeScene {display:block;width:100%;height:100%;position:absolute;inset:0}
-.home-visual-guide {
-  position:absolute;inset:10% 10%;
-  pointer-events:none;
-}
-.home-visual-guide i {
-  position:absolute;width:22px;height:22px;
-  border:1.5px solid #f4f3ebbd;
-}
+#homeScene{display:block;width:100%;height:100%;position:absolute;inset:0}
+.home-visual-guide{position:absolute;inset:7% 12%;pointer-events:none}
+.home-visual-guide i{position:absolute;width:24px;height:24px;border:1px solid #c6d1b79c}
 .home-visual-guide i:nth-child(1){top:0;left:0;border-bottom:0;border-right:0}
 .home-visual-guide i:nth-child(2){top:0;right:0;border-bottom:0;border-left:0}
 .home-visual-guide i:nth-child(3){bottom:0;left:0;border-top:0;border-right:0}
 .home-visual-guide i:nth-child(4){bottom:0;right:0;border-top:0;border-left:0}
-.home-scene-fallback {
-  position:absolute;inset:0;display:grid;place-items:center;
-  pointer-events:none;
-}
-.home-scene-fallback>div {
-  height:55%;aspect-ratio:63/88;border:1px solid #d2b87e;
+.home-scene-fallback{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.home-scene-fallback>div{
+  height:63%;aspect-ratio:63/88;border:1px solid #d2b87e;
   outline:1px solid #d2b87e77;outline-offset:-7px;
   background:radial-gradient(circle,#d8c59f6e .7px,transparent 1px) 0 0/5px 5px;
-  transform:perspective(600px) rotateY(-18deg) rotateZ(-6deg);
-  box-shadow:0 0 24px #d4b47714;
+  transform:perspective(600px) rotateY(-15deg) rotateZ(-4deg);box-shadow:0 0 24px #d4b47714;
 }
-.home-visual[data-rendered="true"] .home-scene-fallback {display:none}
-.app.home-mode .home-copy {min-width:0;width:100%}
-.app.home-mode .home-copy h1 {
-  color:#f7f5ed;
-  font:500 clamp(32px,4.1vw,52px)/1.13 var(--home-type);
-  letter-spacing:-.04em;
-  margin:0;
-  text-wrap:balance;
+.home-visual[data-rendered="true"] .home-scene-fallback{display:none}
+.home-card-caption{
+  min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-top:1px solid var(--home-line);padding:10px 15px;
+  color:#e3e8d9;font:500 13px/1.4 var(--home-type);
+  -webkit-text-stroke:.15px currentColor;
 }
-.app.home-mode #homeSubtitle {
-  font:500 clamp(13px,1.5vw,16px)/1.5 var(--home-type);
-  color:#bdbfbb;
-  margin:11px 0 0;
-  letter-spacing:-.025em;
+.card-code{color:#9da697}
+.card-rarity{flex:none;white-space:nowrap;color:var(--home-gold)}
+.app.home-mode .home-copy{grid-area:copy;min-width:0;width:100%}
+.app.home-mode .home-copy h1{
+  color:var(--home-white);font:500 clamp(42px,5.25vw,74px)/1.02 var(--home-type);
+  letter-spacing:-.05em;margin:0;text-wrap:balance;-webkit-text-stroke:.30px currentColor;
 }
-.app.home-mode .home-actions {
-  display:grid;
-  gap:0;
-  margin-top:30px;
+.app.home-mode #homeSubtitle{
+  font:500 16px/1.50 var(--home-type);color:var(--home-muted);
+  margin:14px 0 0;letter-spacing:-.015em;-webkit-text-stroke:.18px currentColor;
 }
-.app.home-mode .home-actions button {
-  font:500 16px/1.25 var(--home-type);
-  min-height:54px;
-  border-radius:0;
-  width:100%;
+.app.home-mode .home-actions{display:grid;gap:0;margin-top:32px}
+.app.home-mode .home-actions button{
+  font:500 18px/1.2 var(--home-type);min-height:56px;
+  border-radius:3px;width:100%;-webkit-text-stroke:.20px currentColor;
 }
-.app.home-mode .home-primary {
-  display:flex;
-  align-items:center;
-  justify-content:flex-start;
-  gap:12px;
-  color:var(--home-lime);
-  border:1.5px solid var(--home-lime);
-  padding:12px 16px;
-  background:#070809a8;
-  box-shadow:none;
+.app.home-mode .home-primary{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;
+  color:#11150b;background:var(--home-lime);border:1px solid var(--home-lime);
+  box-shadow:none;padding:12px 18px;text-align:left;
 }
-.app.home-mode .home-primary::before {
-  content:"";
-  display:block;width:22px;height:16px;flex:none;
+.app.home-mode .home-primary::before{
+  content:"";display:block;width:22px;height:16px;flex:none;
   border:1.5px solid currentColor;border-radius:2px;
-  background:radial-gradient(circle,transparent 3px,currentColor 3px,currentColor 4px,transparent 4.5px);
+  background:radial-gradient(circle,transparent 3px,currentColor 3px,currentColor 4px,transparent 4.5px)
 }
-.app.home-mode .home-primary::after {
-  content:"→";
-  font-size:25px;
-  line-height:1;
-  margin-left:auto;
+.app.home-mode .home-primary::after{content:"→";font-size:25px;line-height:1;margin-left:auto}
+.app.home-mode .home-primary:hover,.app.home-mode .home-primary:focus-visible{background:#e8ff9f;border-color:#e8ff9f}
+.home-secondary-row{
+  display:flex;align-items:center;justify-content:center;margin:9px 0 0;
+  border-bottom:1px solid var(--home-line)
 }
-.app.home-mode .home-primary:hover,.app.home-mode .home-primary:focus-visible {
-  background:var(--home-lime);color:#111309;
+.home-secondary-row:not(:has(button:not([hidden]))){display:none}
+.app.home-mode .home-secondary-row button{
+  flex:1;min-height:48px;background:transparent;color:#e8eadd;
+  border:0;border-radius:0;font-size:15px;
+  margin:0;padding:9px 10px;text-decoration:none
 }
-.home-secondary-row {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  margin:10px 0 0;
+.app.home-mode .home-secondary-row button+button{border-left:1px solid var(--home-line)}
+.app.home-mode .home-secondary-row button:hover{color:var(--home-lime);background:#d6fa6108}
+.app.home-mode #homeReviewBtn{
+  margin-top:10px;border:1px solid #52594a;background:transparent;color:var(--home-white)
 }
-.home-secondary-row:not(:has(button:not([hidden]))) {display:none}
-.app.home-mode .home-secondary-row button {
-  background:transparent;
-  flex:1;
-  color:#e4e5df;
-  min-height:46px;
-  border:0;
-  font-size:14px;
-  margin:0;
-  padding:9px 8px;
-  text-decoration:none;
+.app.home-mode .home-copy .home-privacy{
+  color:#adb5a8;font:500 12px/1.5 var(--home-type);
+  margin:20px 0 0;-webkit-text-stroke:.12px currentColor;letter-spacing:-.01em
 }
-.app.home-mode .home-secondary-row button+button {
-  border-left:1px solid #565950;
+.app.home-mode footer{
+  border-top:1px solid #292d26;color:#9ea69a;font:500 11px/1.5 var(--home-type);
+  padding:10px 0 0;margin:0;gap:4px;-webkit-text-stroke:.10px currentColor;
 }
-.app.home-mode .home-secondary-row button:hover {
-  color:var(--home-lime);
-  background:#c5ed5f0a;
-}
-.app.home-mode #homeReviewBtn {
-  margin-top:9px;
-  border:1px solid #53564d;
-  background:#07080980;
-  color:#f3f4ed;
-}
-.app.home-mode .home-copy .home-privacy {
-  font:500 11px/1.5 var(--home-type);
-  color:#9b9e94;
-  margin:24px 0 0;
-  letter-spacing:-.025em;
-}
-.app.home-mode footer {
-  border-top:1px solid #242721;
-  color:#9c9e96;
-  font:500 10px/1.5 var(--home-type);
-  padding:9px 0 0;
-  margin:0;
-  gap:4px;
-}
-.app.home-mode footer span:first-child {letter-spacing:0}
-.app.home-mode button:focus-visible {outline-color:var(--home-lime)}
-@media(max-width:740px) {
-  .app.home-mode {max-width:540px;padding-inline:20px}
-  .app.home-mode .top {min-height:60px}
-  .app.home-mode .brand strong {font-size:22px}
-  .app.home-mode .help-btn {width:38px;height:38px;min-width:38px}
-  .app.home-mode .home-screen {padding:4px 0 12px}
-  .app.home-mode .home-content {grid-template-columns:1fr;gap:10px;text-align:center}
-  .home-visual {height:clamp(215px,43svh,420px)}
-  .home-visual-guide {inset:8% 10%}
-  .home-visual-guide i {width:18px;height:18px}
-  .app.home-mode .home-copy h1 {font-size:clamp(29px,8.1vw,43px)}
-  .app.home-mode #homeSubtitle {font-size:13px;margin-top:8px}
-  .app.home-mode .home-actions {margin-top:25px}
-  .app.home-mode .home-primary {min-height:54px;text-align:left;padding-inline:14px}
-  .app.home-mode .home-secondary-row {margin-top:7px}
-  .app.home-mode .home-copy .home-privacy {margin-top:17px;font-size:10px}
-  .app.home-mode footer {font-size:9px;padding-top:8px;flex-direction:column;align-items:center;text-align:center}
-}
-@media(max-width:360px){
-  .app.home-mode {padding-inline:14px}
-  .app.home-mode .home-secondary-row button{font-size:12px}
-  .app.home-mode #homeSubtitle {font-size:12px}
-}
-@media(max-height:690px) and (max-width:740px){
-  .home-visual {height:clamp(196px,36svh,280px)}
-  .app.home-mode .home-content {gap:4px}
-  .app.home-mode .home-actions {margin-top:16px}
-  .app.home-mode .home-copy .home-privacy {margin-top:10px}
-  .app.home-mode .home-screen {padding-block:2px 9px}
-}
-@media(prefers-reduced-motion:reduce) {
-  .app.home-mode *, .app.home-mode *::before, .app.home-mode *::after {animation:none!important;transition:none!important}
-}
-/* Optical contrast and text legibility after live review. */
-.app.home-mode .brand strong{color:#fff;font-size:26px;-webkit-text-stroke:.25px currentColor}
-.app.home-mode .home-copy h1{font-size:clamp(36px,4.6vw,62px);color:#fff;-webkit-text-stroke:.28px currentColor}
-.app.home-mode #homeSubtitle{color:#e2e4dc;font-size:17px;-webkit-text-stroke:.24px currentColor}
-.app.home-mode .home-actions button{font-size:18px;-webkit-text-stroke:.23px currentColor}
-.app.home-mode .home-secondary-row button{font-size:16px;color:#f2f3eb}
-.app.home-mode .home-copy .home-privacy{color:#c3c7bb;font-size:12px;-webkit-text-stroke:.16px currentColor}
-.app.home-mode footer{color:#b4b9ac;font-size:11px;-webkit-text-stroke:.10px currentColor}
-@media(max-width:740px){
+.app.home-mode footer span:first-child{letter-spacing:0}
+.app.home-mode button:focus-visible{outline:2px solid var(--home-lime);outline-offset:3px}
+@media(max-width:780px){
+ .app.home-mode{max-width:550px;padding-inline:19px}
+ .app.home-mode .top{min-height:60px}
  .app.home-mode .brand strong{font-size:23px}
- .app.home-mode .home-copy h1{font-size:clamp(31px,9vw,44px)}
- .app.home-mode #homeSubtitle{font-size:14px}
+ .app.home-mode .help-btn{width:38px;height:38px;min-width:38px}
+ .app.home-mode .home-screen{padding:15px 0 16px}
+ .app.home-mode .home-content{grid-template-columns:minmax(0,1fr);grid-template-areas:"visual" "copy";gap:20px;text-align:left}
+ .home-visual{height:clamp(220px,40svh,385px)}
+ .home-visual-guide{inset:8% 10%}
+ .home-visual-guide i{width:19px;height:19px}
+ .home-card-caption{min-height:37px;padding:7px 10px;font-size:11px}
+ .app.home-mode .home-copy h1{font-size:clamp(30px,8.5vw,43px);text-wrap:normal;letter-spacing:-.045em}
+ .app.home-mode #homeSubtitle{font-size:14px;margin-top:8px}
+ .app.home-mode .home-actions{margin-top:22px}
  .app.home-mode .home-actions button{font-size:16px}
- .app.home-mode .home-secondary-row button{font-size:14px}
- .app.home-mode .home-copy .home-privacy{font-size:11px}
- .app.home-mode footer{font-size:10px}
+ .app.home-mode .home-primary{min-height:54px;padding-inline:14px}
+ .home-secondary-row{margin-top:6px}
+ .app.home-mode .home-secondary-row button{min-height:45px;font-size:14px}
+ .app.home-mode .home-copy .home-privacy{margin-top:14px;font-size:11px}
+ .app.home-mode footer{font-size:10px;padding-top:9px;flex-direction:column;align-items:center;text-align:center}
 }
 @media(max-width:360px){
+ .app.home-mode{padding-inline:14px}
+ .app.home-mode .home-copy h1{font-size:30px;letter-spacing:-.06em}
  .app.home-mode #homeSubtitle{font-size:12px}
  .app.home-mode .home-secondary-row button{font-size:13px}
+ .home-card-caption{font-size:10px}
+}
+@media(max-height:650px) and (max-width:780px){
+ .home-visual{height:clamp(175px,34svh,250px)}
+ .app.home-mode .home-screen{padding:10px 0 12px}
+ .app.home-mode .home-content{gap:13px}
+ .app.home-mode .home-actions{margin-top:13px}
+ .app.home-mode .home-copy .home-privacy{margin-top:8px}
+ .home-card-caption{min-height:32px;padding-block:5px}
+}
+@media(prefers-reduced-motion:reduce){
+ .app.home-mode *, .app.home-mode *::before, .app.home-mode *::after{animation:none!important;transition:none!important}
 }
