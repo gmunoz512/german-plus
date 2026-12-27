@@ -6,15 +6,29 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Precision card inspection</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-4.0.1">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-4.1">
 </head>
 <body>
-<main class="app">
+<main class="app home-mode" id="atlasApp">
 <header class="top">
   <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><b>A</b></div><div><strong>ATLAS<span>360</span></strong><small>Black Label research · Card inspection</small></div></div>
-  <button class="icon-btn help-btn" id="helpBtn" aria-label="Capture instructions"><span aria-hidden="true">?</span><span class="help-label">Setup guide</span></button>
+  <div class="top-actions"><button class="home-nav" id="homeBtn" type="button" hidden>‹ Home</button><button class="icon-btn help-btn" id="helpBtn" aria-label="Capture instructions"><span aria-hidden="true">?</span><span class="help-label">Guide</span></button></div>
 </header>
-<section id="scanScreen" class="scan-layout">
+<section class="home-screen" id="homeScreen" aria-labelledby="homeTitle">
+  <div class="home-content">
+    <div class="home-card-mark" aria-hidden="true"><div class="home-card-outline"></div><i></i><i></i><i></i><i></i></div>
+    <h1 id="homeTitle">Scan a card.</h1>
+    <p id="homeSubtitle">10 photos · Front and back</p>
+    <div class="home-actions">
+      <button class="home-primary" id="homeStartBtn" type="button">Start scan</button>
+      <button class="home-secondary" id="homeUploadBtn" type="button">Upload photo</button>
+      <button class="home-secondary" id="homeReviewBtn" type="button" hidden>Review captures</button>
+    </div>
+    <button class="home-demo" id="homeDemoBtn" type="button">Try a demo</button>
+    <p class="home-privacy">Photos stay on this device until exported.</p>
+  </div>
+</section>
+<section id="scanScreen" class="scan-layout" hidden>
  <div class="capture-main">
   <div class="section-header"><div><div class="eyebrow" id="stageKicker">FRONT SIDE · VIEW 1 OF 5</div><h1 id="stageTitle">Front · Straight on</h1><p id="stageInstruction">Align the entire card inside the frame. Keep all four corners visible.</p></div><div class="count" aria-live="polite"><span id="count">0</span><small>/ 10 saved</small></div></div><div class="scan-rail" id="scanRail" aria-label="Scan progress"></div>
   <div class="camera" id="cameraBox">
@@ -63,7 +77,7 @@
  <div class="review-grid" id="reviewGrid"></div>
  <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
 </section>
-<footer><span>ATLAS RESEARCH PROTOTYPE · UI 4.0</span><span>Guided capture only · No grade or probability estimates</span></footer>
+<footer><span>ATLAS RESEARCH PROTOTYPE · UI 4.1</span><span>Guided capture only · No grade or probability estimates</span></footer>
 </main>
 <dialog id="helpDialog"><div class="dialog-inside"><div class="panel-top"><h2>Prepare your card</h2><button id="closeHelp" class="icon-btn" aria-label="Close instructions">×</button></div><ol><li>Use a bare card if safe to handle. For valuable cards, prioritize safe handling and do not force removal from a holder.</li><li>Set up a contrasting matte background and a steady light source. Avoid direct glare for the straight-on photo.</li><li>Capture both sides straight on, then tilt left, right, top and bottom to reveal changing reflections.</li><li>Keep every edge and corner visible. Verify the angle manually and retake blurry or poorly exposed frames.</li></ol><p class="fine">This prototype estimates card pose from detected corners. It does not validate surface defects or grading outcomes. Keep scans on your device unless you explicitly export and share them.</p><button class="button gold full" id="doneHelp">Ready to scan</button></div></dialog>
 <script src="scanner-core.js"></script>
@@ -73,7 +87,7 @@
 <div class="image-viewport" id="imageViewport"><img id="imageDetail" alt="Saved card capture"></div>
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
-<script src="app.js?v=atlas-ui-4.0"></script>
+<script src="app.js?v=atlas-ui-4.1"></script>
 </body>
 </html>
 
