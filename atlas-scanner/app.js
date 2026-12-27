@@ -68,9 +68,19 @@ function update() {
   $('stageInstruction').textContent =
     (s.side === 'back' && s.key === 'straight' ? 'Flip the card over. ' : '') + s.instruction;
   $('count').textContent = n;
+  $('stageKicker').textContent = (s.side === 'front' ? 'FRONT SIDE' : 'BACK SIDE') + ' · VIEW ' + (state.index % 5 + 1) + ' OF 5';
+  const rail = $('scanRail'); rail.replaceChildren();
+  rail.setAttribute('aria-label', n + ' of 10 views saved; current view ' + stageLabel(s));
+  stages.forEach((v, i) => {
+    const segment = document.createElement('span');
+    segment.className = 'rail-segment' + (state.frames.has(v.id) ? ' done' : '') + (i === state.index ? ' active' : '');
+    segment.title = stageLabel(v);
+    rail.append(segment);
+  });
+  resetLivePresentation();
   $('progressText').textContent = n * 10 + '%';
   $('progressBar').style.width = n * 10 + '%';
-  $('tiltIndicator').textContent = s.cue;
+  $('tiltIndicator').textContent = s.side === 'back' && s.key === 'straight' ? '↻' : s.cue;
   const ring = $('scanRing'); ring.replaceChildren();
   for (let i = 0; i < 40; i++) {
     const segment = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -86,7 +96,7 @@ function update() {
       group === state.index ? '#fff1c4' : '#ffffff70');
     ring.append(segment);
   }
-  $('guideBottom').textContent = s.cue
+  $('guideBottom').textContent = s.side === 'back' && s.key === 'straight' ? 'FLIP CARD · ALIGN BACK SIDE' : s.cue
     ? 'TILT ' + s.key.toUpperCase() + ' · KEEP CARD VISIBLE'
     : 'KEEP THE CARD INSIDE THE FRAME';
   const steps = $('steps'); steps.replaceChildren();
@@ -114,6 +124,7 @@ function update() {
     });
   });
   $('reviewBtn').textContent = n === 10 ? 'Review complete scan' : 'Review captures (' + n + '/10)';
+  $('compactReviewBtn').textContent = $('reviewBtn').textContent;
 }
 
 function updateCamera() {
@@ -126,9 +137,63 @@ function updateCamera() {
   setHidden('guide', !live || pending);
   setHidden('photoBadge', !pending);
   setHidden('captureControls', !live || pending);
+  setHidden('liveFeedback', !live || pending);
+  resetLivePresentation();
   setHidden('confirmControls', !pending);
   $('cameraState').textContent = state.demo ? 'SYNTHETIC DEMO' : 'LIVE CAMERA';
   if (pending || !live) clearOverlay();
+}
+
+// UI only: render the existing CV decisions, never create another capture gate.
+function setLiveCheck(id, status, label) {
+  const el = $(id);
+  if (el.dataset.state === status && el.querySelector('b').textContent === label) return;
+  el.dataset.state = status;
+  el.querySelector('.check-dot').textContent = status === 'pass' ? '✓' : status === 'warn' ? '!' : '—';
+  el.querySelector('b').textContent = label;
+}
+function setLiveMessage(status, title, hint) {
+  const el = $('liveMessage');
+  if (el.dataset.state !== status) el.dataset.state = status;
+  if ($('liveTitle').textContent !== title) $('liveTitle').textContent = title;
+  if ($('liveHint').textContent !== hint) $('liveHint').textContent = hint;
+  $('cameraBox').dataset.ready = String(status === 'pass');
+}
+function resetLivePresentation() {
+  ['checkCorners','checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
+  setLiveMessage('idle', 'Finding your card…', 'Keep all four corners visible.');
+}
+function renderLivePresentation(corners, quality, gate, reliability) {
+  if (!corners || !quality) {
+    ['checkFocus','checkGlare','checkPose'].forEach(id => setLiveCheck(id, 'idle', 'Waiting'));
+    setLiveCheck('checkCorners', 'warn', 'Not found');
+    setLiveMessage('warn', 'Card not detected', 'Keep all four corners in view on a contrasting background.');
+    return;
+  }
+  const reasons = gate.reasons.concat(reliability.reasons);
+  const includes = (pattern) => reasons.some(reason => pattern.test(reason));
+  const blur = includes(/blurry/), glare = includes(/glare/);
+  const pose = includes(/tilt [XY]|rotated/), unstable = includes(/stable|jitter/);
+  const cornerIssue = includes(/holder|detection score|edge support|coverage|content not checked|blank|inner printed frame/);
+  setLiveCheck('checkCorners', cornerIssue ? 'warn' : 'pass', cornerIssue ? 'Check edges' : '4 detected');
+  setLiveCheck('checkFocus', blur ? 'warn' : 'pass', blur ? 'Refocus' : 'Detail found');
+  setLiveCheck('checkGlare', glare ? 'warn' : 'pass', glare ? 'Reduce glare' : 'Within limit');
+  setLiveCheck('checkPose', pose || unstable ? 'warn' : 'pass', pose ? 'Adjust tilt' : unstable ? 'Hold steady' : 'In window');
+  if (gate.pass && reliability.reliable) {
+    setLiveMessage('pass', 'Capture checks passed', $('autoCapture').checked ? 'Hold steady for auto capture.' : 'Press the shutter when ready.');
+  } else if (cornerIssue) {
+    setLiveMessage('warn', 'Check card framing', 'Verify the outer edges, background and visible print content.');
+  } else if (blur) {
+    setLiveMessage('warn', 'Adjust focus', 'Keep the card sharp and avoid movement.');
+  } else if (glare) {
+    setLiveMessage('warn', 'Reduce glare', 'Adjust the lighting while keeping the requested position.');
+  } else if (pose) {
+    setLiveMessage('warn', 'Adjust card position', current().instruction);
+  } else if (unstable) {
+    setLiveMessage('warn', 'Hold steady', 'Keep the card and camera still.');
+  } else {
+    setLiveMessage('warn', 'Manual verification needed', 'See advanced diagnostics. Manual capture is available.');
+  }
 }
 
 function alertCamera(message) {
@@ -573,30 +638,71 @@ function showReview() {
       ? 'Check each photo before exporting.'
       : 'Select any view to capture or retake it. Partial exports are allowed.');
   const grid = $('reviewGrid'); grid.replaceChildren();
-  stages.forEach((s, i) => {
-    const f = state.frames.get(s.id);
-    const b = document.createElement('button');
-    b.className = 'review-card'; b.type = 'button';
-    b.setAttribute('aria-label', (f ? 'Retake ' : 'Capture ') + stageLabel(s));
-    const t = document.createElement('div'); t.className = 'thumb';
-    if (f) {
-      const img = document.createElement('img');
-      img.src = f.rectifiedUrl || f.url;
-      img.alt = stageLabel(s);
-      t.append(img);
-    } else t.textContent = 'Not captured';
-    const c = document.createElement('div'); c.className = 'caption';
-    const name = document.createElement('strong'); name.textContent = stageLabel(s);
-    const tag = document.createElement('span');
-    tag.textContent = f ? (f.cv && f.cv.cornersFull ? 'Retake · corners ok' : 'Retake · no corners') : 'Capture';
-    c.append(name, tag);
-    b.append(t, c);
-    b.onclick = () => { state.index = i; showScan(); };
-    grid.append(b);
+  ['front', 'back'].forEach(side => {
+    const section = document.createElement('section'); section.className = 'review-side';
+    const header = document.createElement('div'); header.className = 'review-side-header';
+    const title = document.createElement('h2'); title.textContent = side === 'front' ? 'Front side' : 'Back side';
+    const count = document.createElement('span');
+    count.textContent = stages.filter(s => s.side === side && state.frames.has(s.id)).length + ' of 5 saved';
+    header.append(title, count);
+    const row = document.createElement('div'); row.className = 'review-side-grid';
+    stages.forEach((s, i) => {
+      if (s.side !== side) return;
+      const f = state.frames.get(s.id);
+      const b = document.createElement('button');
+      b.className = 'review-card'; b.type = 'button';
+      b.setAttribute('aria-label', (f ? 'Inspect ' : 'Capture ') + stageLabel(s));
+      const t = document.createElement('div'); t.className = 'thumb';
+      if (f) {
+        const img = document.createElement('img');
+        img.src = f.rectifiedUrl || f.url; img.alt = stageLabel(s); t.append(img);
+      } else {
+        t.classList.add('missing');
+        const placeholder = document.createElement('span'); placeholder.textContent = 'Not captured'; t.append(placeholder);
+      }
+      const c = document.createElement('div'); c.className = 'caption';
+      const name = document.createElement('strong'); name.textContent = s.name;
+      const tag = document.createElement('span');
+      tag.textContent = f ? 'Saved · inspect' : 'Capture view';
+      if (f) tag.className = 'saved';
+      c.append(name, tag); b.append(t, c);
+      b.onclick = () => { if (f) openImageViewer(s, i, f); else { state.index = i; showScan(); } };
+      row.append(b);
+    });
+    section.append(header, row); grid.append(section);
   });
   $('exportBtn').disabled = state.frames.size === 0;
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
+
+// Local-only saved frame viewer. Never changes the image or its metadata.
+function openImageViewer(s, i, frame) {
+  const dialog = $('imageDialog'), img = $('imageDetail'), viewport = $('imageViewport');
+  $('imageTitle').textContent = stageLabel(s);
+  $('imageObservation').textContent = (frame.cv && frame.cv.cornersFull ? 'Four corners detected.' : 'Corners not detected.') +
+    ' Original and rectified images are capture evidence, not grading results.';
+  const zoom = (on) => {
+    viewport.classList.toggle('zoomed', on);
+    $('imageZoom').setAttribute('aria-pressed', String(on));
+    $('imageZoom').textContent = on ? 'Fit image' : 'Zoom';
+    viewport.scrollTo(0, 0);
+  };
+  const display = (rectified) => {
+    img.src = rectified && frame.rectifiedUrl ? frame.rectifiedUrl : frame.url;
+    img.alt = stageLabel(s) + (rectified ? ' · rectified derivative' : ' · original capture');
+    $('imageOriginal').setAttribute('aria-pressed', String(!rectified));
+    $('imageRectified').setAttribute('aria-pressed', String(rectified));
+    zoom(false);
+  };
+  $('imageRectified').disabled = !frame.rectifiedUrl;
+  $('imageOriginal').onclick = () => display(false);
+  $('imageRectified').onclick = () => display(true);
+  $('imageZoom').onclick = () => zoom(!viewport.classList.contains('zoomed'));
+  $('imageRetake').onclick = () => { dialog.close(); state.index = i; showScan(); };
+  display(false); dialog.showModal();
+}
+$('closeImage').onclick = () => $('imageDialog').close();
+$('imageDialog').addEventListener('close', () => $('imageDetail').removeAttribute('src'));
 
 function showScan() {
   setHidden('reviewScreen', true);
@@ -724,6 +830,7 @@ function cvLoop(now) {
   const slot = slotFor(current());
   const gate = core.slotGate(slot, orient, quality, tracked.jitterPx);
   const reliability = core.assessReliability(det, tracked.jitterPx, quality);
+  renderLivePresentation(tracked.corners, quality, gate, reliability);
 
   const liveFrameId = ++frameCounter;
   if (!det || !tracked.corners) {
@@ -766,7 +873,7 @@ function cvLoop(now) {
       if (i === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
     });
     octx.closePath();
-    octx.strokeStyle = gate.pass ? '#9fe8ae' : '#e5cf9b';
+    octx.strokeStyle = gate.pass && reliability.reliable ? '#9fe8ae' : '#e5cf9b';
     octx.lineWidth = 2.5;
     octx.stroke();
     octx.fillStyle = octx.strokeStyle;
@@ -1036,7 +1143,7 @@ $('fileInput').onchange = e => importPhoto(e.target.files[0]);
 $('retakeBtn').onclick = () => clearPending();
 $('angleConfirm').onchange = e => { $('acceptBtn').disabled = !e.target.checked; };
 $('acceptBtn').onclick = accept;
-$('reviewBtn').onclick = showReview;
+$('reviewBtn').onclick = $('compactReviewBtn').onclick = showReview;
 $('backBtn').onclick = showScan;
 $('exportBtn').onclick = exportZip;
 $('shareBtn').onclick = shareZip;
@@ -1058,3 +1165,4 @@ window.addEventListener('beforeunload', e => {
 update();
 updateCamera();
 requestAnimationFrame(cvLoop);
+
