@@ -68,15 +68,7 @@ function update() {
   $('stageInstruction').textContent =
     (s.side === 'back' && s.key === 'straight' ? 'Flip the card over. ' : '') + s.instruction;
   $('count').textContent = n;
-  $('stageKicker').textContent = (s.side === 'front' ? 'FRONT SIDE' : 'BACK SIDE') + ' · VIEW ' + (state.index % 5 + 1) + ' OF 5';
-  const rail = $('scanRail'); rail.replaceChildren();
-  rail.setAttribute('aria-label', n + ' of 10 views saved; current view ' + stageLabel(s));
-  stages.forEach((v, i) => {
-    const segment = document.createElement('span');
-    segment.className = 'rail-segment' + (state.frames.has(v.id) ? ' done' : '') + (i === state.index ? ' active' : '');
-    segment.title = stageLabel(v);
-    rail.append(segment);
-  });
+  $('stageKicker').textContent = 'View ' + (state.index + 1) + ' of 10';
   resetLivePresentation();
   $('progressText').textContent = n * 10 + '%';
   $('progressBar').style.width = n * 10 + '%';
@@ -101,10 +93,11 @@ function update() {
     : 'KEEP THE CARD INSIDE THE FRAME';
   const steps = $('steps'); steps.replaceChildren();
   ['front', 'back'].forEach(side => {
+    const group = document.createElement('div'); group.className = 'step-group';
     const title = document.createElement('div');
     title.className = 'side-group';
-    title.textContent = side === 'front' ? 'Front of card' : 'Back of card';
-    steps.append(title);
+    title.textContent = side === 'front' ? 'Front' : 'Back';
+    group.append(title); steps.append(group);
     stages.forEach((v, i) => {
       if (v.side !== side) return;
       const button = document.createElement('button');
@@ -119,12 +112,14 @@ function update() {
       tail.className = 'step-tail';
       tail.textContent = state.frames.has(v.id) ? 'Saved' : i === state.index ? 'Current' : '';
       button.append(dot, name, tail);
-      button.addEventListener('click', () => chooseStage(i));
-      steps.append(button);
+      button.setAttribute('aria-label', stageLabel(v) + (state.frames.has(v.id) ? ', saved' : i === state.index ? ', current' : ''));
+      if (i === state.index) button.setAttribute('aria-current', 'step');
+      button.addEventListener('click', () => { chooseStage(i); $('progressDialog').close(); });
+      group.append(button);
     });
   });
   $('reviewBtn').textContent = n === 10 ? 'Review complete scan' : 'Review captures (' + n + '/10)';
-  $('compactReviewBtn').textContent = $('reviewBtn').textContent;
+  updateCardDetailsState();
 }
 
 function updateCamera() {
@@ -627,6 +622,7 @@ function showReview() {
     return;
   }
   if (state.pending && !confirm('Discard this unsaved frame?')) return;
+  if ($('progressDialog').open) $('progressDialog').close();
   clearPending();
   stopCamera();
   state.demo = false;
@@ -654,7 +650,7 @@ function showReview() {
       const f = state.frames.get(s.id);
       const b = document.createElement('button');
       b.className = 'review-card'; b.type = 'button';
-      b.setAttribute('aria-label', (f ? 'Inspect ' : 'Capture ') + stageLabel(s));
+      b.setAttribute('aria-label', (f ? 'View ' : 'Capture ') + stageLabel(s));
       const t = document.createElement('div'); t.className = 'thumb';
       if (f) {
         const img = document.createElement('img');
@@ -666,7 +662,7 @@ function showReview() {
       const c = document.createElement('div'); c.className = 'caption';
       const name = document.createElement('strong'); name.textContent = s.name;
       const tag = document.createElement('span');
-      tag.textContent = f ? 'Saved · inspect' : 'Capture view';
+      tag.textContent = f ? 'Saved · view' : 'Capture view';
       if (f) tag.className = 'saved';
       c.append(name, tag); b.append(t, c);
       b.onclick = () => { if (f) openImageViewer(s, i, f); else { state.index = i; showScan(); } };
@@ -1167,6 +1163,15 @@ async function shareZip() {
   }
 }
 
+// Only presentation: session controls live in native dialogs instead of the camera layout.
+function updateCardDetailsState() {
+  $('cardDetailsState').textContent = ($('cardName').value.trim() || $('variant').value.trim()) ? 'Added' : 'Optional';
+}
+$('progressBtn').onclick = () => $('progressDialog').showModal();
+$('closeProgress').onclick = () => $('progressDialog').close();
+$('cardDetailsBtn').onclick = () => $('cardDetailsDialog').showModal();
+$('closeCardDetails').onclick = $('doneCardDetails').onclick = () => $('cardDetailsDialog').close();
+$('cardName').oninput = $('variant').oninput = updateCardDetailsState;
 $('homeBtn').onclick = showHome;
 $('homeStartBtn').onclick = () => {
   if (state.frames.size === 10) { showReview(); return; }
@@ -1190,7 +1195,7 @@ $('fileInput').onchange = e => {
 $('retakeBtn').onclick = () => clearPending();
 $('angleConfirm').onchange = e => { $('acceptBtn').disabled = !e.target.checked; };
 $('acceptBtn').onclick = accept;
-$('reviewBtn').onclick = $('compactReviewBtn').onclick = showReview;
+$('reviewBtn').onclick = showReview;
 $('backBtn').onclick = showScan;
 $('exportBtn').onclick = exportZip;
 $('shareBtn').onclick = shareZip;
