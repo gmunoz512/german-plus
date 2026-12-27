@@ -70,6 +70,7 @@ function update() {
   $('count').textContent = n;
   $('stageKicker').textContent = 'View ' + (state.index + 1) + ' of 10';
   resetLivePresentation();
+  resetGuidedLive();
   $('progressText').textContent = n * 10 + '%';
   $('progressBar').style.width = n * 10 + '%';
   const steps = $('steps'); steps.replaceChildren();
@@ -110,6 +111,8 @@ function updateCamera() {
   updateShutterLabel();
   setHidden('video', !state.stream || pending);
   setHidden('demoCanvas', !state.demo || pending);
+  setHidden('liveCanvas', !live || pending);
+  resetGuidedLive();
   setHidden('preview', !pending);
   setHidden('empty', live || pending);
   setHidden('cameraBadge', !live || pending);
@@ -600,61 +603,6 @@ async function importPhoto(file) {
 }
 
 // ---------- captured-photo corner correction ----------
-// Guide-local straight line proposals: choose strongest continuous opposing edge profiles.
-function guidedCornerProposal(rgba,w,h){
-const gh=Math.min(h*.76,w*.86/(63/88)),gw=gh*63/88, cx=w/2,cy=h/2;
-// Precompute directional contrast once; sampling each candidate is cheap.
-const horizontal=new Float32Array(w*h),vertical=new Float32Array(w*h);
-for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++){
- let pos=(y*w+x)*4,hc=0,vc=0;
- for(let c=0;c<3;c++){
- let l=0,r=0,u=0,d=0;
- for(let k=2;k<=4;k++){l+=rgba[pos-k*4+c];r+=rgba[pos+k*4+c];u+=rgba[pos-k*w*4+c];d+=rgba[pos+k*w*4+c]}
- hc=Math.max(hc,Math.abs(l-r)/3);vc=Math.max(vc,Math.abs(u-d)/3)
- }
- horizontal[y*w+x]=Math.min(hc,55);vertical[y*w+x]=Math.min(vc,55)
-}
-function contrast(x,y,verticalEdge){
- x=Math.round(x);y=Math.round(y);
- if(x<4||x>=w-4||y<4||y>=h-4)return 0;
- return (verticalEdge?horizontal:vertical)[y*w+x]
-}
-function edgeScan(vertical,side){
-let center=(vertical?cx:cy), half=(vertical?gw:gh)*.5, span=(vertical?gh:gw)*.36, along=vertical?cy:cx;
-let candidates=[];
-for(let off=half*.64;off<=half*1.10;off+=2){
- let intercept=center+side*off;
- for(let slope=-.19;slope<=.19;slope+=.025){
- let vals=[],strong=0,t=0;
- for(let v=-span;v<=span;v+=4){
- let pos=intercept+slope*v;
- let val=vertical?contrast(pos,along+v,true):contrast(along+v,pos,false);vals.push(val);strong+=val>=15;t+=val;
- }
- vals.sort((a,b)=>a-b);
- // lower quantile favors actual continuous edge, not print features
- let score=t/vals.length*.45+vals[Math.floor(vals.length*.25)]*.55+strong/vals.length*10;
- candidates.push({intercept,slope,score,coverage:strong/vals.length})
- }
-}
- candidates.sort((a,b)=>b.score-a.score)
- return candidates.slice(0,12)
-}
-let sides=[edgeScan(false,-1),edgeScan(true,1),edgeScan(false,1),edgeScan(true,-1)]
-function ix(H,V){let x=(V.intercept+V.slope*(H.intercept-cy-H.slope*cx))/(1-V.slope*H.slope);return [x,H.intercept+H.slope*(x-cx)]}
-let best=null;
-for (let top of sides[0].slice(0,6))for(let right of sides[1].slice(0,6))for(let bottom of sides[2].slice(0,6))for(let left of sides[3].slice(0,6)){
-let p=[ix(top,left),ix(top,right),ix(bottom,right),ix(bottom,left)];
-if(p.some(q=>q[0]<2||q[0]>w-3||q[1]<2||q[1]>h-3))continue;
-let dw=(right.intercept-left.intercept),dh=(bottom.intercept-top.intercept),aspect=dw/dh;
-if(aspect<.53||aspect>.88)continue;
-let score=top.score+right.score+bottom.score+left.score-35*(Math.abs(Math.log(aspect/(63/88))))-12*(Math.abs(top.slope-bottom.slope)+Math.abs(left.slope-right.slope));
-if(!best||score>best.score)best={p,score,edge:[top,right,bottom,left].map(x=>[x.score,x.coverage])};
-}
-// Require evidence on every side. This is a draft, never a capture gate.
-return best && best.edge.every(e=>e[1]>=.46) && best.edge.reduce((a,e)=>a+e[1],0)/4>=.66 ? best : null
-}
-
-
 let editPoints = null;
 function hasTrustedGeometry(cv) {
   // Crop only when the detector actually trusts the boundary. Blur/glare
@@ -671,13 +619,13 @@ function proposeManualCorners(frame) {
   dc.width=Math.round(canvas.width*scale);dc.height=Math.round(canvas.height*scale);
   const ctx=dc.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(canvas,0,0,dc.width,dc.height);
-  const draft=guidedCornerProposal(ctx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);
+  const draft=window.AtlasGuide.guidedCornerProposal(ctx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);
   const points=draft&&draft.p.map(p=>[p[0]*canvas.width/dc.width,p[1]*canvas.height/dc.height]);
   return validManualCorners(points,canvas.width,canvas.height) ? points : null;
 }
 function defaultCorners(frame) {
   const {width:w,height:h} = frame.analysisCanvas;
-  const ch = Math.min(h * .72, w * .81 / core.CARD_ASPECT);
+  const ch = Math.min(h * .90, w * .90 / core.CARD_ASPECT);
   const cw = ch * core.CARD_ASPECT;
   return [[(w-cw)/2,(h-ch)/2],[(w+cw)/2,(h-ch)/2],[(w+cw)/2,(h+ch)/2],[(w-cw)/2,(h+ch)/2]];
 }
@@ -699,6 +647,7 @@ function updateAcceptText() {
 function closeCornerEditor() {
   editPoints = null;
   $('cornerEditor').hidden = true;
+  $('cornerLoupe').hidden = true;
   $('cameraBox').dataset.editing = 'false';
   $('cornerEditButtons').hidden = true;
   $('editCornersBtn').hidden = false;
@@ -732,7 +681,7 @@ function openCornerEditor(reset=false) {
   $('cameraBox').dataset.editing='true';
   $('cornerEditButtons').hidden=false;
   $('editCornersBtn').hidden=true;
-  $('cornerNotice').textContent='Drag each gold dot onto the actual card corner, then tap Use corners. You can also save the original only.';
+  $('cornerNotice').textContent=f.guidedDraft||f.manualCorners||hasTrustedGeometry(f.cv) ? 'Check the suggested outline. Drag any dot to the real corner, then tap Use corners.' : 'No reliable outline. Place each gold dot on the real corner, then tap Use corners.';
   drawCornerEditor();
 }
 function prepareCornerReview() {
@@ -783,15 +732,38 @@ function moveCorner(i,x,y) {
   editPoints[i]=[Math.max(0,Math.min(w-1,x)),Math.max(0,Math.min(h-1,y))];
   drawCornerEditor();
 }
+function pointAtPointer(e) {
+  const box=$('overlay').getBoundingClientRect(), {width:w,height:h}=state.pending.analysisCanvas;
+  const r=displayedRect(w,h);
+  return [(e.clientX-box.left-r.x)/r.w*w,(e.clientY-box.top-r.y)/r.h*h];
+}
+function showCornerLoupe(i) {
+  const f=state.pending, loupe=$('cornerLoupe');
+  if(!f||!editPoints)return;
+  const src=f.analysisCanvas,p=editPoints[i],ctx=loupe.getContext('2d');
+  const size=Math.max(24,Math.min(src.width,src.height)*.125);
+  loupe.hidden=false;
+  // Keep the magnifier away from the corner being adjusted.
+  loupe.style.left=p[0]>src.width/2?'8px':'auto';
+  loupe.style.right=p[0]>src.width/2?'auto':'8px';
+  ctx.fillStyle='#111';ctx.fillRect(0,0,120,120);
+  ctx.drawImage(src,p[0]-size/2,p[1]-size/2,size,size,0,0,120,120);
+  ctx.strokeStyle='#f5d695';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(60,44);ctx.lineTo(60,76);ctx.moveTo(44,60);ctx.lineTo(76,60);ctx.stroke();
+}
 for(let i=0;i<4;i++) {
   const el=$('corner'+i);
-  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);e.preventDefault()};
-  el.onpointermove=e=>{
-    if(!el.hasPointerCapture(e.pointerId)||!editPoints||!state.pending)return;
-    const box=$('overlay').getBoundingClientRect(), {width:w,height:h}=state.pending.analysisCanvas;
-    const r=displayedRect(w,h);
-    moveCorner(i,(e.clientX-box.left-r.x)/r.w*w,(e.clientY-box.top-r.y)/r.h*h);
+  let offset=null;
+  el.onpointerdown=e=>{
+    if(!editPoints||!state.pending)return;
+    const p=pointAtPointer(e);offset=[editPoints[i][0]-p[0],editPoints[i][1]-p[1]];
+    el.setPointerCapture(e.pointerId);e.preventDefault();showCornerLoupe(i);
   };
+  el.onpointermove=e=>{
+    if(!offset||!el.hasPointerCapture(e.pointerId)||!editPoints||!state.pending)return;
+    const p=pointAtPointer(e);moveCorner(i,p[0]+offset[0],p[1]+offset[1]);showCornerLoupe(i);
+  };
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>{offset=null;$('cornerLoupe').hidden=true;};
   el.onkeydown=e=>{
     if(!editPoints)return;
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
@@ -1059,6 +1031,63 @@ function drawDemo(now) {
   }
 }
 
+// Draw the video pixels ourselves; the native iOS video compositor can
+// display a smaller intrinsic image than its CSS box. Both the image and
+// the guide now use the exact same measured contain rectangle.
+function drawLivePreview(src,srcW,srcH,rect) {
+  if(!rect.w||!rect.h)return;
+  const c=$('liveCanvas'), ratio=Math.min(1,960/Math.max(srcW,srcH));
+  const w=Math.max(1,Math.round(srcW*ratio)),h=Math.max(1,Math.round(srcH*ratio));
+  if(c.width!==w)c.width=w;
+  if(c.height!==h)c.height=h;
+  c.style.left=rect.x+'px';c.style.top=rect.y+'px';
+  c.style.width=rect.w+'px';c.style.height=rect.h+'px';
+  c.getContext('2d').drawImage(src,0,0,w,h);
+}
+let guidedWorker=null,guidedJob=null,guidedResult=null,guidedSequence=0,guidedLastRequest=0;
+function resetGuidedLive(){
+  guidedSequence++;guidedResult=null;guidedJob=null;guidedLastRequest=0;
+  if(guidedWorker){guidedWorker.terminate();guidedWorker=null;}
+}
+function fingerprint(data,w,h){
+  const values=[];
+  for(let y=1;y<15;y++)for(let x=1;x<10;x++){
+    const i=(Math.floor(y*h/15)*w+Math.floor(x*w/10))*4;
+    values.push((data[i]+data[i+1]+data[i+2])/3);
+  }
+  return values;
+}
+function sameView(a,b){
+  if(!a||!b||a.length!==b.length)return false;
+  let diff=0,n=0;
+  for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);diff+=d;n+=d>15;}
+  return diff/a.length<4.5&&n/a.length<.08;
+}
+function guidedLiveDraft(data,w,h,now){
+  if(typeof Worker==='undefined')return null;
+  const sig=fingerprint(data,w,h);
+  if(!guidedWorker){
+    try{
+      guidedWorker=new Worker('atlas-guide.js?v=4.8');
+      guidedWorker.onmessage=e=>{
+        if(!guidedJob||e.data.id!==guidedJob.id)return;
+        guidedResult={...guidedJob,proposal:e.data.proposal,received:performance.now()};
+        guidedJob=null;
+      };
+      guidedWorker.onerror=()=>{resetGuidedLive();};
+    }catch(e){return null;}
+  }
+  if(!guidedJob&&now-guidedLastRequest>=220){
+    guidedLastRequest=now;
+    guidedJob={id:++guidedSequence,w,h,sig,stage:current().id,requested:now};
+    guidedWorker.postMessage({id:guidedJob.id,w,h,data});
+  }
+  const r=guidedResult;
+  // Never use a past outline on a different stage, dimension or moved card.
+  if(!r||r.stage!==current().id||r.w!==w||r.h!==h||now-r.requested>650||!sameView(r.sig,sig))return null;
+  return r.proposal;
+}
+let lastAnalyzeAt=-Infinity;
 const detectCanvas = document.createElement('canvas');
 let cvFrame = 0;
 
@@ -1073,6 +1102,12 @@ function cvLoop(now) {
   const srcH = state.demo ? demoCanvas.height : video.videoHeight;
   if (!srcW || !srcH) return;
 
+  const rect = displayedRect(srcW, srcH);
+  drawLivePreview(src,srcW,srcH,rect);
+  syncFrameGuide(rect);
+  // Keep the camera and shutter responsive instead of running CV on every RAF.
+  if(now-lastAnalyzeAt<150)return;
+  lastAnalyzeAt=now;
   const detectH = Math.max(1, Math.round(DETECT_W * srcH / srcW));
   detectCanvas.width = DETECT_W;
   detectCanvas.height = detectH;
@@ -1125,16 +1160,33 @@ function cvLoop(now) {
 
   // Overlay quad mapped through object-fit:contain.
   const overlay = $('overlay');
-  const rect = displayedRect(srcW, srcH);
-  syncFrameGuide(rect);
   overlay.width = Math.round(rect.boxW);
   overlay.height = Math.round(rect.boxH);
   const octx = overlay.getContext('2d');
   octx.clearRect(0, 0, overlay.width, overlay.height);
-  const outline = $('cameraBox').dataset.outline;
-  if (tracked.corners && quality && outline !== 'guide') {
+  let outline = $('cameraBox').dataset.outline;
+  let displayCorners=tracked.corners;
+  if(outline==='guide'&&!state.demo&&current().key==='straight'&&
+    !reliability.reasons.some(r=>/holder|blank/.test(r))){
+    const draft=guidedLiveDraft(img.data,DETECT_W,detectH,now);
+    if(draft){
+      const minCover=Math.min(...draft.edges.map(e=>e.coverage));
+      const avgCover=draft.edges.reduce((n,e)=>n+e.coverage,0)/4;
+      const nearFrame=draft.p.some(p=>p[0]<DETECT_W*.025||p[0]>DETECT_W*.975||
+        p[1]<detectH*.025||p[1]>detectH*.975);
+      if(nearFrame){
+        setLiveMessage('warn','Move back slightly','Keep a margin around all four card edges.');
+      }else if(minCover>=.55&&avgCover>=.69){
+        outline='suggested';displayCorners=draft.p;
+        $('cameraBox').dataset.outline=outline;
+        setLiveCheck('checkCorners','warn','Estimated');
+        setLiveMessage('warn','Estimated outline','Take the photo to verify the four corners. Auto capture is not enabled by this outline.');
+      }
+    }
+  }else if(guidedWorker){resetGuidedLive();}
+  if (displayCorners && outline !== 'guide') {
     octx.beginPath();
-    tracked.corners.forEach((c, i) => {
+    displayCorners.forEach((c, i) => {
       const x = rect.x + c[0] / DETECT_W * rect.w;
       const y = rect.y + c[1] / detectH * rect.h;
       if (i === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
@@ -1317,7 +1369,7 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.4',
       previous_schema: 'black-label-360.capture.v0.3',
-      scanner_version: 'atlas-v4.7-manual-corner-correction',
+      scanner_version: 'atlas-v4.8-aligned-preview-and-guide-draft',
       device_performance: {
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,
