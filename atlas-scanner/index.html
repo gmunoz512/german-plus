@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-4.7">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-4.8">
 <link rel="stylesheet" href="atlas-pixel.css?v=4.4">
 <link rel="stylesheet" href="atlas-home.css?v=4.6">
 </head>
@@ -49,12 +49,12 @@
     <button type="button" id="cardDetailsBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="cardDetailsDialog"><span>Card details</span><span id="cardDetailsState" class="tool-state">Optional</span><span class="chevron" aria-hidden="true"></span></button>
   </div>
   <div class="camera" id="cameraBox">
-   <video id="video" autoplay playsinline muted hidden></video><canvas id="demoCanvas" width="640" height="480" hidden></canvas><img id="preview" alt="Captured card frame" hidden><canvas id="overlay" aria-hidden="true"></canvas>
+   <video id="video" autoplay playsinline muted hidden></video><canvas id="demoCanvas" width="640" height="480" hidden></canvas><canvas id="liveCanvas" aria-hidden="true" hidden></canvas><img id="preview" alt="Captured card frame" hidden><canvas id="overlay" aria-hidden="true"></canvas>
    <div id="empty" class="camera-empty"><div class="camera-glyph"><svg width="34" height="30" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 9h8l4-6h10l4 6h8a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4Z"/><circle cx="24" cy="23" r="8"/></svg></div><strong>Camera off</strong><button id="startBtn" class="button gold">Enable camera</button><div class="empty-actions"><button id="uploadBtn" class="text-button">Upload photo</button><button id="demoBtn" class="text-button">Try demo</button></div></div>
    <div class="camera-badge" id="cameraBadge" hidden><i></i><span id="cameraState">LIVE CAMERA</span></div>
    <div class="guide" id="guide" aria-hidden="true" hidden><div class="guide-card" id="guideCard"><span></span><span></span><span></span><span></span></div></div>
    <div class="photo-badge" id="photoBadge" hidden>CAPTURED FRAME</div>
-   <div id="cornerEditor" class="corner-editor" hidden aria-label="Manual card corners">
+   <canvas id="cornerLoupe" width="120" height="120" aria-hidden="true" hidden></canvas><div id="cornerEditor" class="corner-editor" hidden aria-label="Manual card corners">
     <button type="button" class="corner-handle" id="corner0" aria-label="Move top-left card corner" data-corner="0"></button>
     <button type="button" class="corner-handle" id="corner1" aria-label="Move top-right card corner" data-corner="1"></button>
     <button type="button" class="corner-handle" id="corner2" aria-label="Move bottom-right card corner" data-corner="2"></button>
@@ -62,6 +62,11 @@
    </div>
   </div>
   <div id="cameraError" class="notice error" role="alert" hidden></div>
+  <div class="capture-controls action-dock" id="captureControls" hidden>
+    <button class="dock-action" id="chooseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 4 4 4-6 5 5"/></svg><span>Upload</span></button>
+    <div class="shutter-wrap"><button class="shutter" id="captureBtn" aria-label="Capture card photo"><span></span></button><span class="shutter-label" id="shutterLabel">Tap to capture</span></div>
+    <button class="dock-action" id="stopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg><span>Stop</span></button>
+  </div>
   <section class="live-feedback" id="liveFeedback" hidden aria-label="Live capture observations">
     <div class="live-message" id="liveMessage" role="status" data-state="idle"><span class="status-dot" aria-hidden="true"></span><strong id="liveTitle">Finding your card…</strong><span id="liveHint">Keep all four corners visible.</span></div>
     <div class="checks" aria-label="Live checks">
@@ -71,11 +76,6 @@
       <div class="check" id="checkPose" data-state="idle"><span class="check-dot" aria-hidden="true">—</span><div><small>Position</small><b>Waiting</b></div></div>
     </div>
   </section>
-  <div class="capture-controls action-dock" id="captureControls" hidden>
-    <button class="dock-action" id="chooseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 4 4 4-6 5 5"/></svg><span>Upload</span></button>
-    <div class="shutter-wrap"><button class="shutter" id="captureBtn" aria-label="Capture card photo"><span></span></button><span class="shutter-label" id="shutterLabel">Tap to capture</span></div>
-    <button class="dock-action" id="stopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg><span>Stop</span></button>
-  </div>
   <div id="confirmControls" hidden>
    <div class="confirm-heading"><div><h2 id="confirmTitle">Review photo</h2><p id="confirmHint">Check sharpness, glare and the requested card position.</p></div></div>
    <div id="cornerActions" class="corner-actions">
@@ -101,7 +101,7 @@
  <div class="review-grid" id="reviewGrid"></div>
  <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
 </section>
-<footer><span>Atlas 360 · UI 4.7</span><span>Research prototype · No grade estimates</span></footer>
+<footer><span>Atlas 360 · UI 4.8</span><span>Research prototype · No grade estimates</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
@@ -128,7 +128,8 @@
 <div class="image-viewport" id="imageViewport"><img id="imageDetail" alt="Saved card capture"></div>
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
-<script src="app.js?v=atlas-ui-4.7"></script>
+<script src="atlas-guide.js?v=4.8"></script>
+<script src="app.js?v=atlas-ui-4.8"></script>
 <script src="atlas-home.js?v=4.6" defer></script>
 </body>
 </html>
