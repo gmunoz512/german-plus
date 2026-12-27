@@ -1,0 +1,1060 @@
+'use strict';
+/*
+ * Black Label 360 v3.9 app (evolved in place from v3.7/v3.8).
+ *
+ * Interface, 10-slot sequence, review, consent and ZIP export concepts
+ * reused from GPT v0.1 (commit 810f714). Added here: live 4-corner
+ * tracking, pose estimation, stability, in-quad blur/glare, auto-capture
+ * gate, original imported-byte preservation, rectified derivatives, and
+ * per-frame CV metadata in the manifest (schema v0.3, v0.1/v0.2 fields kept).
+ * v3.8: auto capture defaults OFF (explicit opt-in, unvalidated on real
+ * cards), content/blankness + inner-frame reliability checks, captured
+ * image and CV metadata taken from the same synchronous frame snapshot
+ * (frame_id), tracking loss clears overlay/state immediately.
+ * v3.9: capture transaction lock (slot frozen at transaction start,
+ * overlapping captures blocked, navigation during async processing
+ * cannot misassign a slot), illumination-invariant print evidence and
+ * ring-profile inner-frame checks in the core, device performance
+ * logging in the manifest for the 10-card physical pilot.
+ *
+ * No grade or probability is estimated anywhere in this app.
+ */
+const $ = id => document.getElementById(id);
+const core = window.ScannerCore;
+
+const views = [
+  { key: 'straight', name: 'Straight on', cue: '', instruction: 'Align the entire card inside the frame. Keep all four corners visible.' },
+  { key: 'left', name: 'Left tilt', cue: '↶', instruction: 'Tilt the left edge toward the camera. Keep the card visible and watch reflections move.' },
+  { key: 'right', name: 'Right tilt', cue: '↷', instruction: 'Tilt the right edge toward the camera. Keep the light source fixed.' },
+  { key: 'top', name: 'Top tilt', cue: '↑', instruction: 'Tilt the top edge toward the camera until the reflection changes.' },
+  { key: 'bottom', name: 'Bottom tilt', cue: '↓', instruction: 'Tilt the bottom edge toward the camera. Keep all four corners in view.' }
+];
+const stages = ['front', 'back'].flatMap(side =>
+  views.map(v => ({ ...v, side, id: side + '-' + v.key })));
+const slotFor = stage => core.SLOTS.find(s => s.id === stage.id);
+
+const state = {
+  index: 0,
+  frames: new Map(),
+  pending: null,
+  stream: null,
+  starting: false,
+  demo: false,
+  sessionId: new Date().toISOString().replace(/[:.]/g, '-')
+};
+const video = $('video'), preview = $('preview'), demoCanvas = $('demoCanvas');
+const current = () => stages[state.index];
+const DETECT_W = 320;
+const HOLD_MS = 400;
+
+const tracker = new core.Tracker();
+const captureLock = new core.CaptureLock();
+// Device performance logging for the physical pilot: detector ms per
+// live frame and live-loop fps, exported in the manifest. No grading.
+const perf = new core.PerfTracker();
+let lastCameraSettings = null; // snapshot taken before stream stops
+let lastCV = null;       // {cornersDetect, cornersFull, orientation, quality, jitterPx, gate, detectMs, sourceSize}
+let gatePassSince = null;
+let detectMsAvg = null;
+let demoStart = null;
+let frameCounter = 0; // monotonic frame_id for image/metadata sync
+
+function setHidden(id, val) { $(id).hidden = val; }
+function stageLabel(s) { return (s.side === 'front' ? 'Front' : 'Back') + ' · ' + s.name; }
+
+function update() {
+  const s = current(), n = state.frames.size;
+  $('stageTitle').textContent = stageLabel(s);
+  $('stageInstruction').textContent =
+    (s.side === 'back' && s.key === 'straight' ? 'Flip the card over. ' : '') + s.instruction;
+  $('count').textContent = n;
+  $('progressText').textContent = n * 10 + '%';
+  $('progressBar').style.width = n * 10 + '%';
+  $('tiltIndicator').textContent = s.cue;
+  const ring = $('scanRing'); ring.replaceChildren();
+  for (let i = 0; i < 40; i++) {
+    const segment = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    const a = (i * 9 - 90) * Math.PI / 180, group = Math.floor(i / 4);
+    segment.setAttribute('x1', 150 + Math.cos(a) * 137);
+    segment.setAttribute('y1', 150 + Math.sin(a) * 137);
+    segment.setAttribute('x2', 150 + Math.cos(a) * 145);
+    segment.setAttribute('y2', 150 + Math.sin(a) * 145);
+    segment.setAttribute('stroke-linecap', 'round');
+    segment.setAttribute('stroke-width', group === state.index ? '3.8' : '2.7');
+    segment.setAttribute('stroke',
+      state.frames.has(stages[group].id) ? '#d6bc80' :
+      group === state.index ? '#fff1c4' : '#ffffff70');
+    ring.append(segment);
+  }
+  $('guideBottom').textContent = s.cue
+    ? 'TILT ' + s.key.toUpperCase() + ' · KEEP CARD VISIBLE'
+    : 'KEEP THE CARD INSIDE THE FRAME';
+  const steps = $('steps'); steps.replaceChildren();
+  ['front', 'back'].forEach(side => {
+    const title = document.createElement('div');
+    title.className = 'side-group';
+    title.textContent = side === 'front' ? 'Front of card' : 'Back of card';
+    steps.append(title);
+    stages.forEach((v, i) => {
+      if (v.side !== side) return;
+      const button = document.createElement('button');
+      button.className = 'step' + (i === state.index ? ' active' : '') +
+        (state.frames.has(v.id) ? ' done' : '');
+      button.type = 'button';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.textContent = state.frames.has(v.id) ? '✓' : String(i % 5 + 1);
+      const name = document.createElement('span'); name.textContent = v.name;
+      const tail = document.createElement('span');
+      tail.className = 'step-tail';
+      tail.textContent = state.frames.has(v.id) ? 'Saved' : i === state.index ? 'Current' : '';
+      button.append(dot, name, tail);
+      button.addEventListener('click', () => chooseStage(i));
+      steps.append(button);
+    });
+  });
+  $('reviewBtn').textContent = n === 10 ? 'Review complete scan' : 'Review captures (' + n + '/10)';
+}
+
+function updateCamera() {
+  const live = !!state.stream || state.demo, pending = !!state.pending;
+  setHidden('video', !state.stream || pending);
+  setHidden('demoCanvas', !state.demo || pending);
+  setHidden('preview', !pending);
+  setHidden('empty', live || pending);
+  setHidden('cameraBadge', !live || pending);
+  setHidden('guide', !live || pending);
+  setHidden('photoBadge', !pending);
+  setHidden('captureControls', !live || pending);
+  setHidden('confirmControls', !pending);
+  $('cameraState').textContent = state.demo ? 'SYNTHETIC DEMO' : 'LIVE CAMERA';
+  if (pending || !live) clearOverlay();
+}
+
+function alertCamera(message) {
+  $('cameraError').textContent = message;
+  setHidden('cameraError', !message);
+}
+
+async function startCamera() {
+  if (state.stream || state.starting) return;
+  alertCamera('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alertCamera('Camera access is unavailable here. Open this site in a standalone browser over HTTPS, use a photo, or run the synthetic demo.');
+    return;
+  }
+  state.starting = true;
+  $('startBtn').disabled = true;
+  $('startBtn').textContent = 'Opening camera…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    state.stream = stream;
+    lastCameraSettings = core.snapshotTrackSettings(stream.getVideoTracks()[0]);
+    state.demo = false;
+    video.srcObject = stream;
+    await video.play();
+    stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => {
+      if (state.stream === stream) {
+        stopCamera();
+        alertCamera('Camera stopped. Enable it again or use a photo.');
+      }
+    }));
+    tracker.reset();
+  } catch (e) {
+    if (state.stream) stopCamera();
+    alertCamera(e.name === 'NotAllowedError'
+      ? 'Camera permission was denied. Allow it in your browser, or use a photo instead.'
+      : 'Unable to open the camera. Try using your browser or upload a photo.');
+  } finally {
+    state.starting = false;
+    $('startBtn').disabled = false;
+    $('startBtn').textContent = 'Enable camera';
+    updateCamera();
+  }
+}
+
+function stopCamera() {
+  if (state.stream) {
+    // Preserve settings BEFORE stopping: getSettings() after stop may
+    // return {} or throw, which would lose pilot device telemetry.
+    const snap = core.snapshotTrackSettings(state.stream.getVideoTracks()[0]);
+    if (snap && Object.keys(snap).length) lastCameraSettings = snap;
+    state.stream.getTracks().forEach(t => t.stop());
+  }
+  state.stream = null;
+  video.srcObject = null;
+  updateCamera();
+}
+
+function startDemo() {
+  stopCamera();
+  state.demo = true;
+  demoStart = performance.now();
+  tracker.reset();
+  gatePassSince = null;
+  alertCamera('');
+  updateCamera();
+}
+
+function clearPending() {
+  if (state.pending) {
+    URL.revokeObjectURL(state.pending.url);
+    if (state.pending.rectifiedUrl) URL.revokeObjectURL(state.pending.rectifiedUrl);
+    state.pending = null;
+  }
+  preview.removeAttribute('src');
+  $('angleConfirm').checked = false;
+  $('acceptBtn').disabled = true;
+  gatePassSince = null;
+  updateCamera();
+}
+
+function chooseStage(i) {
+  if (captureLock.isBusy()) {
+    $('cvStatus').innerHTML = '<strong>Capture in progress.</strong> ' +
+      'Wait for it to finish before changing position, so the frame ' +
+      'cannot be assigned to the wrong slot.';
+    return;
+  }
+  if (state.pending && !confirm('Discard this unsaved frame?')) return;
+  clearPending();
+  state.index = i;
+  tracker.reset();
+  demoStart = performance.now();
+  update();
+}
+
+// Whole-frame heuristics from GPT v0.1, kept as a secondary signal.
+function captureMetrics(canvas) {
+  const sample = document.createElement('canvas');
+  const ratio = Math.min(1, 260 / Math.max(canvas.width, canvas.height));
+  sample.width = Math.max(1, Math.round(canvas.width * ratio));
+  sample.height = Math.max(1, Math.round(canvas.height * ratio));
+  const ctx = sample.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
+  const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
+  const w = sample.width, h = sample.height;
+  let sum = 0, dark = 0, bright = 0;
+  const gray = new Float32Array(w * h);
+  for (let i = 0; i < gray.length; i++) {
+    const j = i * 4;
+    const g = 0.2126 * data[j] + 0.7152 * data[j + 1] + 0.0722 * data[j + 2];
+    gray[i] = g; sum += g;
+    if (g < 16) dark++;
+    if (g > 247) bright++;
+  }
+  let lsum = 0, lsq = 0, k = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const l = gray[i] * 4 - gray[i - 1] - gray[i + 1] - gray[i - w] - gray[i + w];
+    lsum += l; lsq += l * l; k++;
+  }
+  const focus = k ? lsq / k - Math.pow(lsum / k, 2) : 0;
+  return {
+    width: canvas.width, height: canvas.height,
+    mean_luminance: Math.round(sum / gray.length * 10) / 10,
+    dark_percent: Math.round(dark / gray.length * 1000) / 10,
+    bright_percent: Math.round(bright / gray.length * 1000) / 10,
+    focus_variance: Math.round(focus * 10) / 10
+  };
+}
+
+function showQuality(m, cv) {
+  const q = $('quality'); q.replaceChildren();
+  const rows = [
+    ['Resolution', m.width + ' × ' + m.height, Math.min(m.width, m.height) < 720],
+    ['Exposure observation',
+      m.mean_luminance < 38 ? 'Dark frame' :
+      m.bright_percent > 30 ? 'High highlight clipping' : 'No gross exposure warning',
+      m.mean_luminance < 38 || m.bright_percent > 30],
+    ['Focus observation',
+      m.focus_variance < 18 ? 'Low image detail · check focus' : 'Image detail detected',
+      m.focus_variance < 18]
+  ];
+  if (cv && cv.cornersFull) {
+    rows.push(['Card corners', '4 corners detected', false]);
+    rows.push(['Relative orientation (uncalibrated)',
+      'tiltX ' + cv.orientation.tiltX.toFixed(3) +
+      ', tiltY ' + cv.orientation.tiltY.toFixed(3) +
+      ', roll ' + (cv.orientation.rollDeg / 90).toFixed(3) + ' relative units', false]);
+    rows.push(['In-card blur / glare',
+      'blur variance ' + Math.round(cv.quality.blurVariance) +
+      ', glare ' + (cv.quality.glareFrac * 100).toFixed(1) + '%',
+      cv.quality.glareFrac > 0.06]);
+    rows.push(['Capture gate', cv.gate.pass ? 'Passed' : 'Manual capture: ' + cv.gate.reasons.join(', '), !cv.gate.pass]);
+    if (cv.content) {
+      rows.push(['Print content',
+        cv.content.blankSuspect ? 'Blank or near-uniform, no print detected' :
+        cv.content.innerFrameSuspect ? 'Possible inner frame, outer border may be cropped' :
+        'Print content detected',
+        cv.content.blankSuspect || cv.content.innerFrameSuspect]);
+    }
+    if (cv.reliability) {
+      rows.push(['Reliability', cv.reliability.reliable ? 'Reliable' :
+        'Abstain: ' + cv.reliability.reasons.join(', '), !cv.reliability.reliable]);
+    }
+  } else {
+    rows.push(['Card corners', 'Not detected. Check background contrast and framing.', true]);
+  }
+  rows.forEach(([title, val, warn]) => {
+    const r = document.createElement('div'); r.className = 'quality-row';
+    const a = document.createElement('span'); a.textContent = title;
+    const b = document.createElement('strong');
+    b.className = warn ? 'warn' : 'ok'; b.textContent = val;
+    r.append(a, b); q.append(r);
+  });
+  const note = document.createElement('div');
+  note.className = 'fine';
+  note.textContent = 'Pose and quality are estimates from detected corners. Verify card sharpness, glare and position yourself.';
+  q.append(note);
+}
+
+function canvasBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(b => b ? resolve(b) : reject(Error('Could not encode image.')), type, quality));
+}
+
+// Run the CV detector once on a full-size canvas (import path).
+function analyzeCanvas(canvas, stageId) {
+  const detectH = Math.max(1, Math.round(DETECT_W * canvas.height / canvas.width));
+  const dc = document.createElement('canvas');
+  dc.width = DETECT_W; dc.height = detectH;
+  const dctx = dc.getContext('2d', { willReadFrequently: true });
+  dctx.drawImage(canvas, 0, 0, DETECT_W, detectH);
+  const img = dctx.getImageData(0, 0, DETECT_W, detectH);
+  const t0 = performance.now();
+  const det = core.detectCard(img.data, DETECT_W, detectH);
+  const ms = performance.now() - t0;
+  if (!det) return null;
+  const orient = core.orientation(det.corners);
+  const quality = core.qualityMetrics(img.data, det.gray, DETECT_W, detectH, det.corners);
+  const sx = canvas.width / DETECT_W, sy = canvas.height / detectH;
+  return {
+    cornersDetect: det.corners,
+    cornersFull: det.corners.map(c => [c[0] * sx, c[1] * sy]),
+    detectSize: { width: DETECT_W, height: detectH },
+    sourceSize: { width: canvas.width, height: canvas.height },
+    score: det.score,
+    plane: det.plane,
+    orientation: orient,
+    quality,
+    jitterPx: null,
+    detectMs: ms,
+    content: det.content,
+    holderSuspect: det.holderSuspect,
+    gate: core.slotGate(core.SLOTS.find(s => s.id === (stageId || current().id)), orient, quality, 0),
+    reliability: core.assessReliability(det, 0, quality)
+  };
+}
+
+async function makeRectified(canvas, cv) {
+  if (!cv || !cv.cornersFull) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const warped = core.warpQuad(img.data, canvas.width, canvas.height, cv.cornersFull, 315, 440);
+  if (!warped) return null;
+  const rc = document.createElement('canvas');
+  rc.width = 315; rc.height = 440;
+  rc.getContext('2d').putImageData(new ImageData(warped, 315, 440), 0, 0);
+  return canvasBlob(rc, 'image/png');
+}
+
+/*
+ * Pending frame. blob is the stored original:
+ * - import: the untouched file bytes (originalBytesPreserved true)
+ * - camera/demo: a JPEG encode of the camera frame, labeled as such.
+ *   Browsers do not expose raw sensor files through getUserMedia.
+ */
+async function makePending(opts) {
+  const { blob, analysisCanvas, method, originalBytesPreserved, originalFileName, auto, frameId, capturedAt, stageId, transactionId } = opts;
+  const metrics = captureMetrics(analysisCanvas);
+  const cv = opts.cv !== undefined ? opts.cv : analyzeCanvas(analysisCanvas, stageId);
+  const rectifiedBlob = await makeRectified(analysisCanvas, cv);
+  clearPending();
+  state.pending = {
+    blob,
+    url: URL.createObjectURL(blob),
+    rectifiedBlob,
+    rectifiedUrl: rectifiedBlob ? URL.createObjectURL(rectifiedBlob) : null,
+    metrics,
+    cv,
+    method,
+    originalBytesPreserved,
+    originalFileName: originalFileName || null,
+    auto: !!auto,
+    frameId: frameId != null ? frameId : null,
+    capturedAt: capturedAt || new Date().toISOString(),
+    // Slot comes from the capture transaction token, frozen at start.
+    // Never read current() here: async completion must not follow UI
+    // navigation to a different slot (v3.9 transaction lock).
+    stage: stageId || current().id,
+    transactionId: transactionId != null ? transactionId : null
+  };
+  preview.src = state.pending.url;
+  showQuality(metrics, cv);
+  updateCamera();
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+async function capture(auto) {
+  const isDemo = state.demo;
+  if (!isDemo && (!state.stream || video.readyState < 2)) {
+    alertCamera('Wait for the camera preview before capturing.');
+    return;
+  }
+  // v3.9 transaction lock: slot frozen in the token now. A second
+  // capture (double tap, auto during manual, manual during auto) is
+  // blocked and dropped, never queued under a stale slot label.
+  const txn = captureLock.tryBegin({
+    slotId: current().id,
+    source: auto ? 'auto' : 'manual',
+    startedAt: new Date().toISOString()
+  });
+  if (!txn) {
+    $('cvStatus').innerHTML = '<strong>Capture already in progress.</strong> ' +
+      'Overlapping capture blocked.';
+    return;
+  }
+  $('captureBtn').disabled = true;
+  try {
+    // Same-frame snapshot (v3.8 sync fix): draw the source once, in this
+    // tick, then run detection on that exact canvas. The stored image,
+    // corners, quality, content and rectified derivative all derive from
+    // this one snapshot, tagged with one frame_id. Previously capture
+    // reused lastCV from an earlier live-loop frame while encoding a
+    // newer video frame, so image and metadata could disagree.
+    const src = isDemo ? demoCanvas : video;
+    const w = isDemo ? demoCanvas.width : video.videoWidth;
+    const h = isDemo ? demoCanvas.height : video.videoHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(src, 0, 0, w, h);
+    const frameId = ++frameCounter;
+    const capturedAt = new Date().toISOString();
+    const cv = analyzeCanvas(canvas, txn.slotId);
+    if (cv) { cv.frameId = frameId; cv.capturedAt = capturedAt; }
+    if (auto) {
+      // Auto capture re-validates the actual snapshot, not the live-loop
+      // frame that passed the gate. If this frame is unreliable, abort
+      // with no pending frame instead of saving questionable data.
+      const gateOk = cv && cv.gate.pass;
+      const reliable = cv && cv.reliability && cv.reliability.reliable;
+      if (!gateOk || !reliable) {
+        gatePassSince = null;
+        $('cvStatus').innerHTML = '<strong>Auto capture skipped:</strong> ' +
+          (!cv ? 'no card detected in capture frame.' :
+            cv.reliability.reasons.concat(cv.gate.reasons).join(', ') + '.') +
+          ' Manual shutter still works.';
+        return;
+      }
+    }
+    // Encode from the snapshot canvas. Encoding is async, but the canvas
+    // is never redrawn, so bytes still represent frame_id's frame.
+    const blob = await canvasBlob(canvas, 'image/jpeg', 0.95);
+    await makePending({
+      blob,
+      analysisCanvas: canvas,
+      method: isDemo ? 'synthetic-demo' : 'camera',
+      originalBytesPreserved: false,
+      auto,
+      cv,
+      frameId,
+      capturedAt,
+      stageId: txn.slotId,
+      transactionId: txn.transactionId
+    });
+    alertCamera('');
+  } catch (e) {
+    alertCamera(e.message);
+  } finally {
+    captureLock.end(txn);
+    $('captureBtn').disabled = false;
+  }
+}
+
+async function importPhoto(file) {
+  if (!file) return;
+  const txn = captureLock.tryBegin({
+    slotId: current().id,
+    source: 'import',
+    startedAt: new Date().toISOString()
+  });
+  if (!txn) {
+    $('cvStatus').innerHTML = '<strong>Capture already in progress.</strong> ' +
+      'Import blocked until it finishes.';
+    $('fileInput').value = '';
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  try {
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    // Store the original file itself, byte for byte. The canvas copy is
+    // used only for metrics, detection and the rectified derivative.
+    const frameId = ++frameCounter;
+    const capturedAt = new Date().toISOString();
+    const cv = analyzeCanvas(canvas, txn.slotId);
+    if (cv) { cv.frameId = frameId; cv.capturedAt = capturedAt; }
+    await makePending({
+      blob: file,
+      analysisCanvas: canvas,
+      method: 'file',
+      originalBytesPreserved: true,
+      originalFileName: file.name,
+      cv,
+      frameId,
+      capturedAt,
+      stageId: txn.slotId,
+      transactionId: txn.transactionId
+    });
+    alertCamera('');
+  } catch (e) {
+    alertCamera('Could not read this image. Try a JPEG, PNG or WebP photo.');
+  } finally {
+    captureLock.end(txn);
+    URL.revokeObjectURL(url);
+    $('fileInput').value = '';
+  }
+}
+
+function accept() {
+  if (!state.pending || !$('angleConfirm').checked) return;
+  // Save under the transaction slot frozen at capture start, even if
+  // UI state moved during async processing.
+  const pendingStage = state.pending.stage;
+  const old = state.frames.get(pendingStage);
+  if (old) {
+    URL.revokeObjectURL(old.url);
+    if (old.rectifiedUrl) URL.revokeObjectURL(old.rectifiedUrl);
+  }
+  const frame = state.pending;
+  frame.angle_confirmed_manually = true;
+  state.frames.set(pendingStage, frame);
+  state.pending = null;
+  preview.removeAttribute('src');
+  $('angleConfirm').checked = false;
+  $('acceptBtn').disabled = true;
+  tracker.reset();
+  demoStart = performance.now();
+  const pendingIndex = stages.findIndex(s => s.id === pendingStage);
+  const next = stages.findIndex((s, i) => i > pendingIndex && !state.frames.has(s.id));
+  const missing = stages.findIndex(s => !state.frames.has(s.id));
+  if (next !== -1) state.index = next;
+  else if (missing !== -1) state.index = missing;
+  else { showReview(); return; }
+  update();
+  updateCamera();
+  if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+}
+
+function showReview() {
+  if (captureLock.isBusy()) {
+    $('cvStatus').innerHTML = '<strong>Capture in progress.</strong> ' +
+      'Wait for it to finish before reviewing.';
+    return;
+  }
+  if (state.pending && !confirm('Discard this unsaved frame?')) return;
+  clearPending();
+  stopCamera();
+  state.demo = false;
+  setHidden('scanScreen', true);
+  setHidden('reviewScreen', false);
+  $('reviewTitle').textContent = state.frames.size === 10 ? 'Scan complete' : 'Review your captures';
+  $('reviewDesc').textContent = state.frames.size + ' of 10 requested views saved. ' +
+    (state.frames.size === 10
+      ? 'Check each photo before exporting.'
+      : 'Select any view to capture or retake it. Partial exports are allowed.');
+  const grid = $('reviewGrid'); grid.replaceChildren();
+  stages.forEach((s, i) => {
+    const f = state.frames.get(s.id);
+    const b = document.createElement('button');
+    b.className = 'review-card'; b.type = 'button';
+    b.setAttribute('aria-label', (f ? 'Retake ' : 'Capture ') + stageLabel(s));
+    const t = document.createElement('div'); t.className = 'thumb';
+    if (f) {
+      const img = document.createElement('img');
+      img.src = f.rectifiedUrl || f.url;
+      img.alt = stageLabel(s);
+      t.append(img);
+    } else t.textContent = 'Not captured';
+    const c = document.createElement('div'); c.className = 'caption';
+    const name = document.createElement('strong'); name.textContent = stageLabel(s);
+    const tag = document.createElement('span');
+    tag.textContent = f ? (f.cv && f.cv.cornersFull ? 'Retake · corners ok' : 'Retake · no corners') : 'Capture';
+    c.append(name, tag);
+    b.append(t, c);
+    b.onclick = () => { state.index = i; showScan(); };
+    grid.append(b);
+  });
+  $('exportBtn').disabled = state.frames.size === 0;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function showScan() {
+  setHidden('reviewScreen', true);
+  setHidden('scanScreen', false);
+  update();
+  updateCamera();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function reset() {
+  if (captureLock.isBusy()) return;
+  if (state.frames.size && !confirm('Start a new scan? Export this one first if you want to keep it.')) return;
+  state.frames.forEach(f => {
+    URL.revokeObjectURL(f.url);
+    if (f.rectifiedUrl) URL.revokeObjectURL(f.rectifiedUrl);
+  });
+  state.frames.clear();
+  perf.reset(); // per-card/session telemetry, never carry samples over
+  clearPending();
+  state.index = 0;
+  state.sessionId = new Date().toISOString().replace(/[:.]/g, '-');
+  $('cardName').value = '';
+  $('variant').value = '';
+  $('researchConsent').checked = false;
+  $('rightsConsent').checked = false;
+  $('exportStatus').textContent = '';
+  showScan();
+}
+
+// ---------- live CV loop ----------
+
+function clearOverlay() {
+  const overlay = $('overlay');
+  const ctx = overlay.getContext('2d');
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+}
+
+// Displayed rect of an object-fit:contain source inside the camera box.
+function displayedRect(srcW, srcH) {
+  const box = $('cameraBox').getBoundingClientRect();
+  const scale = Math.min(box.width / srcW, box.height / srcH);
+  const w = srcW * scale, h = srcH * scale;
+  return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h, boxW: box.width, boxH: box.height };
+}
+
+function drawDemo(now) {
+  const ctx = demoCanvas.getContext('2d');
+  const w = demoCanvas.width, h = demoCanvas.height;
+  ctx.fillStyle = '#23232c';
+  ctx.fillRect(0, 0, w, h);
+  // Ease toward the current slot pose, then hold, so the auto gate can fire.
+  const slot = slotFor(current());
+  const t = (now - demoStart) / 1000;
+  const ease = Math.min(1, t / 1.4);
+  const tiltX = slot.tiltX * ease;
+  const tiltY = slot.tiltY * ease;
+  const cardH = h * 0.74, cardW = cardH * core.CARD_ASPECT;
+  const cx = w / 2, cy = h / 2;
+  const leftH = cardH * (1 + tiltX), rightH = cardH * (1 - tiltX);
+  const topW = cardW * (1 + tiltY), botW = cardW * (1 - tiltY);
+  const pts = [
+    [cx - topW / 2, cy - leftH / 2],
+    [cx + topW / 2, cy - rightH / 2],
+    [cx + botW / 2, cy + rightH / 2],
+    [cx - botW / 2, cy + leftH / 2]
+  ];
+  function quadPath(scale) {
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = cx + (p[0] - cx) * scale;
+      const y = cy + (p[1] - cy) * scale;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  }
+  quadPath(1); ctx.fillStyle = '#c49e34'; ctx.fill();
+  quadPath(0.9); ctx.fillStyle = '#181822'; ctx.fill();
+  quadPath(0.8);
+  const grad = ctx.createLinearGradient(cx - cardW / 2, cy - cardH / 2, cx + cardW / 2, cy + cardH / 2);
+  grad.addColorStop(0, '#2c5aa8');
+  grad.addColorStop(0.55, '#7fb2e8');
+  grad.addColorStop(1, '#1d3a6e');
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.fillStyle = '#e8e2cd';
+  ctx.fillRect(cx - cardW * 0.34, cy + cardH * 0.16, cardW * 0.68, cardH * 0.24);
+  ctx.fillStyle = '#46423c';
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(cx - cardW * 0.3, cy + cardH * (0.19 + i * 0.045), cardW * 0.6, 4);
+  }
+}
+
+const detectCanvas = document.createElement('canvas');
+let cvFrame = 0;
+
+function cvLoop(now) {
+  requestAnimationFrame(cvLoop);
+  const live = (state.stream && video.readyState >= 2) || state.demo;
+  if (!live || state.pending || $('scanScreen').hidden) return;
+  if (state.demo) drawDemo(now);
+
+  const src = state.demo ? demoCanvas : video;
+  const srcW = state.demo ? demoCanvas.width : video.videoWidth;
+  const srcH = state.demo ? demoCanvas.height : video.videoHeight;
+  if (!srcW) return;
+
+  const detectH = Math.max(1, Math.round(DETECT_W * srcH / srcW));
+  detectCanvas.width = DETECT_W;
+  detectCanvas.height = detectH;
+  const dctx = detectCanvas.getContext('2d', { willReadFrequently: true });
+  dctx.drawImage(src, 0, 0, DETECT_W, detectH);
+  const img = dctx.getImageData(0, 0, DETECT_W, detectH);
+
+  const t0 = performance.now();
+  const det = core.detectCard(img.data, DETECT_W, detectH, { prevCorners: tracker.smoothed });
+  const ms = performance.now() - t0;
+  detectMsAvg = detectMsAvg == null ? ms : detectMsAvg * 0.9 + ms * 0.1;
+  perf.recordDetect(ms);
+  perf.recordLoopFrame(now);
+
+  const tracked = tracker.update(det ? det.corners : null);
+  const orient = tracked.corners ? core.orientation(tracked.corners) : null;
+  const quality = (det && tracked.corners)
+    ? core.qualityMetrics(img.data, det.gray, DETECT_W, detectH, tracked.corners)
+    : null;
+  const slot = slotFor(current());
+  const gate = core.slotGate(slot, orient, quality, tracked.jitterPx);
+  const reliability = core.assessReliability(det, tracked.jitterPx, quality);
+
+  const liveFrameId = ++frameCounter;
+  if (!det || !tracked.corners) {
+    // Tracking loss: clear overlay, gate timer and lastCV immediately.
+    // No stale quad, no stale quality, no auto capture from old state.
+    lastCV = null;
+    gatePassSince = null;
+    clearOverlay();
+  }
+  lastCV = det && tracked.corners ? {
+    frameId: liveFrameId,
+    cornersDetect: tracked.corners,
+    cornersFull: tracked.corners.map(c => [c[0] * srcW / DETECT_W, c[1] * srcH / detectH]),
+    detectSize: { width: DETECT_W, height: detectH },
+    sourceSize: { width: srcW, height: srcH },
+    score: det.score,
+    plane: det.plane,
+    orientation: orient,
+    quality,
+    jitterPx: tracked.jitterPx,
+    detectMs: ms,
+    content: det.content,
+    holderSuspect: det.holderSuspect,
+    gate,
+    reliability
+  } : null;
+
+  // Overlay quad mapped through object-fit:contain.
+  const overlay = $('overlay');
+  const rect = displayedRect(srcW, srcH);
+  overlay.width = Math.round(rect.boxW);
+  overlay.height = Math.round(rect.boxH);
+  const octx = overlay.getContext('2d');
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  if (tracked.corners) {
+    octx.beginPath();
+    tracked.corners.forEach((c, i) => {
+      const x = rect.x + c[0] / DETECT_W * rect.w;
+      const y = rect.y + c[1] / detectH * rect.h;
+      if (i === 0) octx.moveTo(x, y); else octx.lineTo(x, y);
+    });
+    octx.closePath();
+    octx.strokeStyle = gate.pass ? '#9fe8ae' : '#e5cf9b';
+    octx.lineWidth = 2.5;
+    octx.stroke();
+    octx.fillStyle = octx.strokeStyle;
+    tracked.corners.forEach(c => {
+      octx.beginPath();
+      octx.arc(rect.x + c[0] / DETECT_W * rect.w,
+               rect.y + c[1] / detectH * rect.h, 4, 0, Math.PI * 2);
+      octx.fill();
+    });
+  }
+
+  // Auto capture gate: all checks pass, held for HOLD_MS.
+  if (gate.pass && reliability.reliable && $('autoCapture').checked && !captureLock.isBusy()) {
+    if (gatePassSince == null) gatePassSince = now;
+    if (now - gatePassSince >= HOLD_MS) {
+      gatePassSince = null;
+      capture(true);
+    }
+  } else {
+    gatePassSince = null;
+  }
+
+  cvFrame++;
+  if (cvFrame % 5 === 0) {
+    const el = $('cvStatus');
+    if (!tracked.corners) {
+      el.innerHTML = '<strong>No card corners detected.</strong> ' +
+        'Use a contrasting matte background, card out of sleeve, all four corners in frame.';
+    } else {
+      el.innerHTML =
+        (!reliability.reliable
+          ? '<strong>Abstaining from auto capture:</strong> ' + reliability.reasons.join(', ') + '. Manual shutter still works. '
+          : gate.pass
+          ? ($('autoCapture').checked
+            ? '<span class="pass">Gate passed, hold still.</span> '
+            : '<span class="pass">Gate passed.</span> Auto capture is off, press the shutter. ')
+          : '<strong>' + stageLabel(current()) + ':</strong> ' + gate.reasons.join(', ') + '. ') +
+        'relative tiltX ' + orient.tiltX.toFixed(3) + ' (target ' + slot.tiltX.toFixed(2) + '), ' +
+        'tiltY ' + orient.tiltY.toFixed(3) + ' (target ' + slot.tiltY.toFixed(2) + '), ' +
+        'roll ' + (orient.rollDeg / 90).toFixed(3) + ' relative units (uncalibrated, not physical angles), ' +
+        'jitter ' + (tracked.jitterPx == null ? '-' : tracked.jitterPx.toFixed(2)) + ' px, ' +
+        'blur var ' + (quality ? Math.round(quality.blurVariance) : '-') + ', ' +
+        'glare ' + (quality ? (quality.glareFrac * 100).toFixed(1) : '-') + '%, ' +
+        'detect ' + detectMsAvg.toFixed(0) + ' ms/frame' +
+        (perf.lastFps ? ', live loop ' + perf.lastFps + ' fps.' : '.');
+    }
+  }
+}
+
+// ---------- ZIP export (stored, from GPT v0.1) ----------
+
+// Stored ZIP builder lives in scanner-core.js (zipStoredBytes) so the
+// Node end-to-end export test exercises the exact app code path.
+function zipStored(entries) {
+  return new Blob([core.zipStoredBytes(entries)], { type: 'application/zip' });
+}
+async function sha(bytes) {
+  const result = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(result), v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function extensionFor(frame) {
+  if (frame.originalBytesPreserved && frame.originalFileName) {
+    const m = frame.originalFileName.match(/\.[A-Za-z0-9]{2,5}$/);
+    if (m) return m[0].toLowerCase();
+  }
+  const type = frame.blob.type || '';
+  if (type.includes('png')) return '.png';
+  if (type.includes('webp')) return '.webp';
+  if (type.includes('heic')) return '.heic';
+  return '.jpg';
+}
+
+async function buildExportPackage() {
+    const entries = [], frames = [];
+    for (const s of stages) {
+      const f = state.frames.get(s.id);
+      if (!f) continue;
+      const name = s.id + extensionFor(f);
+      const bytes = new Uint8Array(await f.blob.arrayBuffer());
+      entries.push({ name, bytes });
+
+      let rectified = null;
+      if (f.rectifiedBlob) {
+        const rName = s.id + '-rectified.png';
+        const rBytes = new Uint8Array(await f.rectifiedBlob.arrayBuffer());
+        entries.push({ name: rName, bytes: rBytes });
+        rectified = {
+          file: rName,
+          sha256: await sha(rBytes),
+          derivative: true,
+          size: { width: 315, height: 440 },
+          note: 'Perspective-warped derivative for analysis. Not an original frame.'
+        };
+      }
+
+      frames.push({
+        // v0.1 fields, kept backward-readable
+        file: name,
+        side: s.side,
+        requested_position: s.key,
+        angle_confirmed_manually: true,
+        actual_angle_measured: false,
+        source: f.method,
+        captured_at: f.capturedAt,
+        quality_observations: f.metrics,
+        sha256: await sha(bytes),
+        // v0.2 additions
+        original_bytes_preserved: f.originalBytesPreserved,
+        original_file_name: f.originalFileName,
+        encode: f.originalBytesPreserved
+          ? 'original imported file, untouched'
+          : 'camera frame JPEG encode q0.95, not a raw sensor file',
+        auto_captured: f.auto,
+        frame_id: f.frameId,
+        capture_transaction_id: f.transactionId != null ? f.transactionId : null,
+        capture_slot_id: f.stage,
+        cv_frame_id: f.cv ? f.cv.frameId : null,
+        image_metadata_same_frame: !!(f.cv && f.frameId != null && f.cv.frameId === f.frameId),
+        cv: f.cv ? {
+          corners_full_res: f.cv.cornersFull,
+          corners_detect_res: f.cv.cornersDetect,
+          detect_size: f.cv.detectSize,
+          source_size: f.cv.sourceSize,
+          detection_score: f.cv.score,
+          segmentation_plane: f.cv.plane,
+          relative_orientation_estimate: {
+            tilt_x_relative: f.cv.orientation.tiltX,
+            tilt_y_relative: f.cv.orientation.tiltY,
+            roll_relative: f.cv.orientation.rollDeg / 90,
+            calibrated_physical_angles: null,
+            method: 'quad edge foreshortening, relative units only. No camera calibration, so no physical angle or degree claim.'
+          },
+          reliability: f.cv.reliability ? {
+            state: f.cv.reliability.state,
+            reliable: f.cv.reliability.reliable,
+            reasons: f.cv.reliability.reasons
+          } : null,
+          in_quad_quality: {
+            blur_variance: f.cv.quality.blurVariance,
+            glare_fraction: f.cv.quality.glareFrac,
+            contrast: f.cv.quality.contrast
+          },
+          content: f.cv.content ? {
+            interior_std: f.cv.content.interiorStd,
+            print_edge_density: f.cv.content.printEdgeDensity,
+            color_bins: f.cv.content.colorBins,
+            blank_suspect: f.cv.content.blankSuspect,
+            inner_frame_suspect: f.cv.content.innerFrameSuspect,
+            near_outside_ring_std: f.cv.content.nearOutsideRingStd,
+            outer_band_step: f.cv.content.outerBandStep,
+            print_evidence_frac: f.cv.content.printEvidenceFrac,
+            normalized_edge_density: f.cv.content.normalizedEdgeDensity,
+            residual_p90: f.cv.content.residualP90,
+            near_plateau_dist: f.cv.content.nearPlateauDist,
+            far_plateau_dist: f.cv.content.farPlateauDist
+          } : null,
+          jitter_px: f.cv.jitterPx,
+          gate_passed: f.cv.gate.pass,
+          gate_reasons: f.cv.gate.reasons
+        } : null,
+        rectified
+      });
+    }
+    const perfSummary = perf.summary();
+    const track = state.stream ? state.stream.getVideoTracks()[0] : null;
+    const liveSettings = track ? core.snapshotTrackSettings(track) : null;
+    if (liveSettings && Object.keys(liveSettings).length) lastCameraSettings = liveSettings;
+    const manifest = {
+      schema: 'black-label-360.capture.v0.4',
+      previous_schema: 'black-label-360.capture.v0.3',
+      scanner_version: 'atlas-v4.0-pilot-corrections',
+      device_performance: {
+        user_agent: navigator.userAgent,
+        platform: navigator.platform || null,
+        screen: { width: window.screen.width, height: window.screen.height },
+        device_pixel_ratio: window.devicePixelRatio || null,
+        detect_width_px: DETECT_W,
+        detect_ms_mean: perfSummary.detect_ms_mean,
+        detect_ms_p95: perfSummary.detect_ms_p95,
+        detect_samples: perfSummary.detect_samples,
+        live_loop_fps_last: perfSummary.live_loop_fps_last,
+        video_track_settings: lastCameraSettings,
+        video_track_settings_source: track ? 'live track at export' : (lastCameraSettings ? 'preserved snapshot taken before stream stopped' : null),
+        note: 'On-device pilot logging only. No grade or probability.'
+      },
+      auto_capture_default: 'off, explicit opt-in only',
+      session_id: state.sessionId,
+      exported_at: new Date().toISOString(),
+      card_name: $('cardName').value.trim(),
+      variant: $('variant').value.trim(),
+      status: frames.length === 10 ? 'complete' : 'partial',
+      requested_frames: 10,
+      captured_frames: frames.length,
+      missing_positions: stages.filter(s => !state.frames.has(s.id)).map(s => s.id),
+      research_consent: $('researchConsent').checked,
+      photo_training_rights_attested: $('rightsConsent').checked,
+      training_eligible: false,
+      training_eligibility_reason: 'Requires identity, rights, quality, and dataset acceptance review; capture alone does not qualify.',
+      grade_claim: null,
+      frames
+    };
+    entries.push({
+      name: 'capture-manifest.json',
+      bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2))
+    });
+    const zip = zipStored(entries);
+    return { blob: zip, filename: 'black-label-360-' + state.sessionId + '.zip', manifest };
+}
+
+async function exportZip() {
+  const b = $('exportBtn');
+  b.disabled = true;
+  $('exportStatus').textContent = 'Preparing local scan package…';
+  try {
+    const pkg = await buildExportPackage();
+    const url = URL.createObjectURL(pkg.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = pkg.filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $('exportStatus').textContent =
+      'ZIP prepared. On iPhone, if no download appears, use Share scan ZIP.';
+  } catch (e) {
+    $('exportStatus').textContent = 'Could not prepare ZIP: ' + e.message;
+  } finally {
+    b.disabled = false;
+  }
+}
+
+// iOS Safari: blob download via <a download> is unreliable in some
+// contexts; the Web Share API with files is the supported path to Files
+// or AirDrop. Shown only when the browser says it can share files.
+async function shareZip() {
+  const b = $('shareBtn');
+  b.disabled = true;
+  $('exportStatus').textContent = 'Preparing local scan package…';
+  try {
+    const pkg = await buildExportPackage();
+    const file = new File([pkg.blob], pkg.filename, { type: 'application/zip' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Black Label 360 scan' });
+      $('exportStatus').textContent = 'Share sheet opened.';
+    } else {
+      $('exportStatus').textContent = 'File sharing is not available here. Use Download scan ZIP.';
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      $('exportStatus').textContent = 'Could not share ZIP: ' + e.message;
+    } else {
+      $('exportStatus').textContent = 'Share cancelled. ZIP was not sent anywhere.';
+    }
+  } finally {
+    b.disabled = false;
+  }
+}
+
+$('startBtn').onclick = startCamera;
+$('demoBtn').onclick = startDemo;
+$('stopBtn').onclick = () => { stopCamera(); state.demo = false; updateCamera(); };
+$('captureBtn').onclick = () => capture(false);
+$('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => importPhoto(e.target.files[0]);
+$('retakeBtn').onclick = () => clearPending();
+$('angleConfirm').onchange = e => { $('acceptBtn').disabled = !e.target.checked; };
+$('acceptBtn').onclick = accept;
+$('reviewBtn').onclick = showReview;
+$('backBtn').onclick = showScan;
+$('exportBtn').onclick = exportZip;
+$('shareBtn').onclick = shareZip;
+if (!(navigator.canShare && (() => {
+  try { return navigator.canShare({ files: [new File(['x'], 'x.zip', { type: 'application/zip' })] }); }
+  catch (e) { return false; }
+})())) {
+  $('shareBtn').hidden = true;
+}
+$('resetBtn').onclick = reset;
+$('helpBtn').onclick = () => $('helpDialog').showModal();
+$('closeHelp').onclick = $('doneHelp').onclick = () => $('helpDialog').close();
+window.addEventListener('pagehide', () => {
+  if (state.stream) { const s = core.snapshotTrackSettings(state.stream.getVideoTracks()[0]); if (s) lastCameraSettings = s; state.stream.getTracks().forEach(t => t.stop()); }
+});
+window.addEventListener('beforeunload', e => {
+  if (state.frames.size) { e.preventDefault(); e.returnValue = ''; }
+});
+update();
+updateCamera();
+requestAnimationFrame(cvLoop);

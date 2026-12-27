@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101111">
+<meta name="description" content="Guided multi-angle card image capture.">
+<title>Black Label 360 · Guided card scan</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="app">
+<header class="top">
+  <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><b>360</b></div><div><strong>BLACK LABEL<span>360</span></strong><small>Card inspection lab</small></div></div>
+  <button class="icon-btn help-btn" id="helpBtn" aria-label="Capture instructions">?</button>
+</header>
+<section id="scanScreen" class="scan-layout">
+ <div class="capture-main">
+  <div class="section-header"><div><div class="eyebrow">GUIDED SCAN</div><h1 id="stageTitle">Front · Straight on</h1><p id="stageInstruction">Align the entire card inside the frame. Keep all four corners visible.</p></div><div class="count" aria-live="polite"><span id="count">0</span><small>/ 10 captured</small></div></div>
+  <div class="camera" id="cameraBox">
+   <video id="video" autoplay playsinline muted hidden></video><canvas id="demoCanvas" width="640" height="480" hidden></canvas><img id="preview" alt="Captured card frame" hidden><canvas id="overlay" aria-hidden="true"></canvas>
+   <div id="empty" class="camera-empty"><div class="camera-glyph"><svg width="34" height="30" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 9h8l4-6h10l4 6h8a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4Z"/><circle cx="24" cy="23" r="8"/></svg></div><strong>Ready to scan</strong><p>Use your rear camera with a fixed light source and a contrasting matte background. Auto capture is off by default.</p><button id="startBtn" class="button gold">Enable camera</button><button id="uploadBtn" class="text-button">Use a photo instead</button><button id="demoBtn" class="text-button">Synthetic demo card</button></div>
+   <div class="camera-badge" id="cameraBadge" hidden><i></i><span id="cameraState">LIVE CAMERA</span></div>
+   <div class="guide" id="guide" aria-hidden="true" hidden><svg id="scanRing" class="scan-ring" viewBox="0 0 300 300" aria-hidden="true"></svg><div class="guide-card"><span></span><span></span><span></span><span></span><div class="center-dot"></div><div class="tilt-indicator" id="tiltIndicator"></div></div><div class="guide-bottom" id="guideBottom">KEEP THE CARD INSIDE THE FRAME</div></div>
+   <div class="photo-badge" id="photoBadge" hidden>CAPTURED FRAME</div>
+  </div>
+  <div id="cameraError" class="notice error" role="alert" hidden></div>
+  <div class="cv-status" id="cvStatus" aria-live="polite">Corner tracking idle. Enable the camera or run the synthetic demo.</div>
+  <label class="auto-row"><input type="checkbox" id="autoCapture"> Auto capture is OFF by default and not yet validated on real cards. Turn it on only to test it: capture fires when pose, stability, blur, glare, print-content and reliability checks pass for about 400 ms. Manual shutter always works.</label>
+  <div class="capture-controls" id="captureControls" hidden><button class="button secondary" id="chooseBtn">Use photo</button><button class="shutter" id="captureBtn" aria-label="Capture card photo"><span></span></button><button class="button secondary" id="stopBtn">Stop camera</button></div>
+  <div id="confirmControls" hidden>
+   <div class="quality" id="quality" aria-live="polite"></div>
+   <label class="confirm-check"><input type="checkbox" id="angleConfirm"> I confirm the card is fully visible and held at the requested position.</label>
+   <div class="button-row"><button class="button secondary" id="retakeBtn">Retake</button><button class="button gold" id="acceptBtn" disabled>Save &amp; continue</button></div>
+  </div>
+  <input type="file" hidden accept="image/*" id="fileInput">
+  <p class="camera-foot" id="cameraFoot">Photos stay in this tab until exported. No grading prediction is made.</p>
+ </div>
+ <aside class="side">
+  <div class="panel progress-panel"><div class="panel-top"><h2>Scan sequence</h2><span id="progressText">0%</span></div><div class="progress"><div id="progressBar"></div></div><p class="muted">Capture 5 views per side. Tilt slowly to change the reflection.</p><div id="steps"></div><button id="reviewBtn" class="button secondary full">Review captures</button></div>
+  <div class="panel card-panel"><h2>Card details <span>Optional</span></h2><label for="cardName">Card name / number</label><input id="cardName" placeholder="e.g. BT20-149 Android 21" maxlength="120"><label for="variant">Set / exact variant</label><input id="variant" placeholder="e.g. Masters · English SCR Alt Art" maxlength="120"></div>
+ </aside>
+</section>
+<section id="reviewScreen" hidden>
+ <div class="section-header"><div><div class="eyebrow">SCAN REVIEW</div><h1 id="reviewTitle">Review your captures</h1><p id="reviewDesc"></p></div><button class="button secondary" id="backBtn">Continue scan</button></div>
+ <div class="review-grid" id="reviewGrid"></div>
+ <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
+</section>
+<footer><span>ATLAS RESEARCH PROTOTYPE · v3.9</span><span>Guided capture only · No grade or probability estimates</span></footer>
+</main>
+<dialog id="helpDialog"><div class="dialog-inside"><div class="panel-top"><h2>Prepare your card</h2><button id="closeHelp" class="icon-btn" aria-label="Close instructions">×</button></div><ol><li>Use a bare card if safe to handle. For valuable cards, prioritize safe handling and do not force removal from a holder.</li><li>Set up a contrasting matte background and a steady light source. Avoid direct glare for the straight-on photo.</li><li>Capture both sides straight on, then tilt left, right, top and bottom to reveal changing reflections.</li><li>Keep every edge and corner visible. Verify the angle manually and retake blurry or poorly exposed frames.</li></ol><p class="fine">This prototype estimates card pose from detected corners. It does not validate surface defects or grading outcomes. Keep scans on your device unless you explicitly export and share them.</p><button class="button gold full" id="doneHelp">Ready to scan</button></div></dialog>
+<script src="scanner-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
