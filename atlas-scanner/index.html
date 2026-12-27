@@ -7,6 +7,8 @@
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
 <link rel="stylesheet" href="styles.css?v=atlas-ui-4.3">
+<link rel="stylesheet" href="atlas-pixel.css?v=4.4">
+<link rel="stylesheet" href="atlas-home.css?v=4.4">
 </head>
 <body>
 <main class="app home-mode" id="atlasApp">
@@ -16,16 +18,24 @@
 </header>
 <section class="home-screen" id="homeScreen" aria-labelledby="homeTitle">
   <div class="home-content">
-    <div class="home-card-mark" aria-hidden="true"><div class="home-card-outline"></div><i></i><i></i><i></i><i></i></div>
-    <h1 id="homeTitle">Scan a card.</h1>
-    <p id="homeSubtitle">10 photos · Front and back</p>
-    <div class="home-actions">
-      <button class="home-primary" id="homeStartBtn" type="button">Start scan</button>
-      <button class="home-secondary" id="homeUploadBtn" type="button">Upload photo</button>
-      <button class="home-secondary" id="homeReviewBtn" type="button" hidden>Review captures</button>
+    <div class="home-visual" aria-hidden="true">
+      <canvas id="homeScene"></canvas>
+      <div class="home-visual-guide"><i></i><i></i><i></i><i></i></div>
+      <div class="home-scene-fallback"><div></div></div>
     </div>
-    <button class="home-demo" id="homeDemoBtn" type="button">Try a demo</button>
-    <p class="home-privacy">Photos stay on this device until exported.</p>
+    <div class="home-copy">
+      <h1 id="homeTitle">Scan a card.</h1>
+      <p id="homeSubtitle">10 guided photos · Front and back</p>
+      <div class="home-actions">
+        <button class="home-primary" id="homeStartBtn" type="button">Start scan</button>
+        <div class="home-secondary-row">
+          <button class="home-secondary" id="homeUploadBtn" type="button">Upload photo</button>
+          <button class="home-demo" id="homeDemoBtn" type="button">Try a demo</button>
+        </div>
+        <button class="home-secondary" id="homeReviewBtn" type="button" hidden>Review captures</button>
+      </div>
+      <p class="home-privacy">Photos stay on this device until exported.</p>
+    </div>
   </div>
 </section>
 <section id="scanScreen" class="scan-layout" hidden>
@@ -77,7 +87,7 @@
  <div class="review-grid" id="reviewGrid"></div>
  <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
 </section>
-<footer><span>Atlas 360 · UI 4.3</span><span>Research prototype · No grade estimates</span></footer>
+<footer><span>Atlas 360 · UI 4.4</span><span>Research prototype · No grade estimates</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
@@ -104,7 +114,8 @@
 <div class="image-viewport" id="imageViewport"><img id="imageDetail" alt="Saved card capture"></div>
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
-<script src="app.js?v=atlas-ui-4.3"></script>
+<script src="app.js?v=atlas-ui-4.4"></script>
+<script src="atlas-home.js?v=4.4" defer></script>
 </body>
 </html>
 
