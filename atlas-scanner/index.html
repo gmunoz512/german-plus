@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-4.8">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-4.9">
 <link rel="stylesheet" href="atlas-pixel.css?v=4.4">
 <link rel="stylesheet" href="atlas-home.css?v=4.6">
 </head>
@@ -69,6 +69,7 @@
   </div>
   <section class="live-feedback" id="liveFeedback" hidden aria-label="Live capture observations">
     <div class="live-message" id="liveMessage" role="status" data-state="idle"><span class="status-dot" aria-hidden="true"></span><strong id="liveTitle">Finding your card…</strong><span id="liveHint">Keep all four corners visible.</span></div>
+    <div id="holdProgress" class="hold-progress" aria-hidden="true" hidden></div>
     <div class="checks" aria-label="Live checks">
       <div class="check" id="checkCorners" data-state="idle"><span class="check-dot" aria-hidden="true">—</span><div><small>Corners</small><b>Waiting</b></div></div>
       <div class="check" id="checkFocus" data-state="idle"><span class="check-dot" aria-hidden="true">—</span><div><small>Focus</small><b>Waiting</b></div></div>
@@ -89,7 +90,7 @@
   </div>
   <details class="scanner-settings"><summary>Scan settings</summary>
     <label class="auto-row"><input type="checkbox" id="autoCapture"><span><strong>Experimental auto capture</strong><small>Off by default · not validated on real cards</small></span></label>
-    <details class="diagnostic-details" id="diagnostics"><summary>Advanced diagnostics</summary><div class="cv-status" id="cvStatus" aria-live="polite">Corner tracking idle. Enable the camera or run the synthetic demo.</div><p class="fine">Auto capture fires when pose, stability, blur, glare, print-content and reliability checks pass for about 400 ms. Manual shutter always works.</p></details>
+    <details class="diagnostic-details" id="diagnostics"><summary>Advanced diagnostics</summary><div class="cv-status" id="cvStatus" aria-live="polite">Corner tracking idle. Enable the camera or run the synthetic demo.</div><p class="fine">Auto capture fires when pose, stability, blur, glare, print-content and reliability checks pass continuously for about 750 ms, with independent boundary agreement on real photos. Manual shutter always works.</p></details>
   </details>
   <input type="file" hidden accept="image/*" id="fileInput">
   <p class="camera-foot" id="cameraFoot">Photos stay in this tab until exported. No grading prediction is made.</p>
@@ -101,7 +102,7 @@
  <div class="review-grid" id="reviewGrid"></div>
  <div class="panel export-panel"><h2>Export session</h2><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. No grade is included.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="resetBtn" class="button secondary">New session</button><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></div>
 </section>
-<footer><span>Atlas 360 · UI 4.8</span><span>Research prototype · No grade estimates</span></footer>
+<footer><span>Atlas 360 · v4.9</span><span>Research prototype · No grade estimates</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
@@ -128,8 +129,8 @@
 <div class="image-viewport" id="imageViewport"><img id="imageDetail" alt="Saved card capture"></div>
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
-<script src="atlas-guide.js?v=4.8"></script>
-<script src="app.js?v=atlas-ui-4.8"></script>
+<script src="atlas-guide.js?v=4.9"></script>
+<script src="app.js?v=atlas-ui-4.9"></script>
 <script src="atlas-home.js?v=4.6" defer></script>
 </body>
 </html>
