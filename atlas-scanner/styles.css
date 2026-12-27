@@ -21,3 +21,52 @@ footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);display
 @media(max-width:520px){.app{padding:0 12px max(17px,env(safe-area-inset-bottom))}.top{min-height:61px;margin-bottom:12px}.brand{gap:9px}.mark{width:34px;height:34px}.mark b{font-size:22px}.mark i{width:10px;height:10px}.brand strong{font-size:19px;letter-spacing:3px}.brand strong span{font-size:14px}.brand small{font-size:10px;margin-top:4px}.help-label{display:none}.help-btn{min-width:40px;justify-content:center}.section-header{gap:9px;margin-bottom:11px}.section-header h1{font-size:25px;letter-spacing:-.9px;margin-bottom:5px}.section-header p{font-size:12px;line-height:1.35}.eyebrow{font-size:9px;letter-spacing:1.3px;margin-bottom:5px}.count span{font-size:27px}.count small{font-size:10px}.scan-rail{margin-bottom:10px;gap:4px}.camera{height:clamp(232px,40dvh,400px);border-radius:15px}.camera-empty{gap:8px;width:90%}.camera-empty strong{font-size:20px}.camera-empty p{font-size:12px;max-width:290px}.camera-glyph{width:52px;height:52px;border-radius:17px;margin:0}.camera-glyph svg{width:27px;height:24px}.camera-empty .button{min-height:43px;padding:9px 20px}.empty-actions{gap:0 5px}.text-button{min-height:40px;font-size:12px}.guide-bottom{font-size:9px;bottom:8px}.guide-card span{width:19px;height:19px}.live-feedback{margin-top:8px;gap:6px}.live-message{gap:6px;padding:7px 9px;min-height:37px}.live-message strong{font-size:12px}.live-message>span:last-child{font-size:11px;flex-basis:100%;padding-left:14px}.checks{gap:4px}.check{padding:6px 4px;gap:4px}.check-dot{width:17px;height:17px;font-size:9px}.check small{font-size:9px;margin-bottom:1px}.check b{font-size:10px}.action-dock{margin:8px 0;padding:7px 8px;border-radius:13px;grid-template-columns:1fr 76px 1fr;gap:7px}.shutter{width:58px;height:58px}.shutter span{width:46px;height:46px}.shutter-wrap{gap:3px}.shutter-label{font-size:10px}.dock-action{gap:3px;min-height:48px;font-size:11px}.dock-action svg{width:22px;height:22px}.scanner-settings{padding:3px 10px}.auto-row{min-height:46px}.auto-row strong{font-size:12px}.auto-row small{font-size:10px}.side{grid-template-columns:1fr}.panel{padding:14px}.card-panel input{font-size:16px}.review-side-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.review-card .caption{padding:8px;min-height:53px}.review-card .caption strong{font-size:12px}.review-card .caption span{font-size:10px}.review-grid{gap:17px}footer{flex-direction:column}.button-row .button{padding:10px 12px}.section-header>.button{min-width:88px;max-width:112px;font-size:12px}.dialog-inside{padding:15px}.confirm-heading h2{font-size:17px}.state-tag{font-size:9px}.quality-row{font-size:11px}.image-tools .button{font-size:12px}}
 @media(max-height:740px) and (max-width:520px){.camera{height:clamp(213px,36dvh,280px)}.live-message>span:last-child{flex-basis:auto;padding-left:0}.camera-empty .camera-glyph{display:none}.camera-empty{gap:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Atlas 4.1: quiet, standalone home screen. No camera dashboard until a scan starts. */
+.top-actions{display:flex;align-items:center;gap:12px}
+.home-nav{min-height:44px;padding:0 12px;color:var(--text);background:transparent;border:0;border-radius:8px;font-size:14px;font-weight:550}
+.home-nav:hover{color:var(--gold)}
+body:has(.app.home-mode){background:#0c0d0f}
+.app.home-mode{min-height:100svh;display:flex;flex-direction:column;max-width:1160px}
+.app.home-mode .top{min-height:72px;margin-bottom:0;border-bottom:1px solid #25272b}
+.app.home-mode .brand{gap:0}
+.app.home-mode .brand .mark,.app.home-mode .brand small{display:none}
+.app.home-mode .brand strong{font-size:22px;font-weight:650;letter-spacing:1px}
+.app.home-mode .brand strong span{font-size:14px;letter-spacing:0;color:#b9a17a;margin-left:5px}
+.app.home-mode .help-btn{background:transparent;border:0;color:var(--muted);font-size:16px;padding:0 8px;min-width:44px}
+.app.home-mode .help-label{font-size:13px;color:var(--muted)}
+.home-screen{flex:1;display:flex;align-items:center;justify-content:center;min-height:420px;padding:38px 16px 48px}
+.home-content{width:min(100%,350px);display:flex;flex-direction:column;align-items:center;text-align:center}
+.home-card-mark{width:88px;height:110px;position:relative;display:grid;place-items:center;margin-bottom:32px;color:#bba27a}
+.home-card-outline{width:55px;height:78px;border:1.5px solid #66696f;border-radius:7px}
+.home-card-mark i{position:absolute;width:19px;height:19px;border:1.5px solid currentColor;border-radius:1px}
+.home-card-mark i:nth-of-type(1){top:0;left:0;border-right:0;border-bottom:0}
+.home-card-mark i:nth-of-type(2){top:0;right:0;border-left:0;border-bottom:0}
+.home-card-mark i:nth-of-type(3){bottom:0;left:0;border-right:0;border-top:0}
+.home-card-mark i:nth-of-type(4){bottom:0;right:0;border-left:0;border-top:0}
+.home-content h1{font-size:44px;line-height:1.12;letter-spacing:-1.9px;font-weight:650;margin:0 0 8px}
+.home-content>p#homeSubtitle{font-size:15px;line-height:1.5;color:#a5a8ad}
+.home-actions{display:grid;gap:10px;width:100%;margin-top:32px}
+.home-actions button{width:100%;min-height:54px;border-radius:9px;cursor:pointer;font-size:15px;font-weight:600;transition:background .15s}
+.home-primary{background:#e7d6b5;color:#151515;border:1px solid #e7d6b5;box-shadow:none}
+.home-primary:hover{background:#f1e3c8}
+.home-secondary{background:transparent;border:1px solid #383b41;color:#f0eee9}
+.home-secondary:hover{background:#1b1d21}
+.home-demo{background:transparent;border:0;color:#a5a8ad;min-height:46px;padding:0 12px;font-size:13px;margin-top:7px;text-decoration:underline;text-underline-offset:4px}
+.home-demo:hover{color:var(--text)}
+.home-content .home-privacy{font-size:11px;color:#92959b;margin-top:26px}
+.app.home-mode footer{margin:0;padding:16px 0 4px;color:#92959b;border-top:1px solid #25272b}
+.app.home-mode footer span:first-child{letter-spacing:0}
+@media(max-width:520px){
+ .app.home-mode{padding:0 22px max(18px,env(safe-area-inset-bottom))}
+ .app.home-mode .top{min-height:64px}
+ .home-screen{padding:25px 0 32px;min-height:390px}
+ .home-card-mark{margin-bottom:26px;width:76px;height:96px}
+ .home-card-outline{width:48px;height:68px}
+ .home-content h1{font-size:39px;letter-spacing:-1.6px}
+ .home-actions{margin-top:26px}
+ .app.home-mode footer{font-size:10px;gap:3px}
+ .top-actions{gap:6px}
+ .home-nav{padding:0 5px;font-size:12px}
+}
+@media(max-height:600px) and (max-width:520px){.home-card-mark{height:72px;width:58px;margin-bottom:16px}.home-card-outline{height:50px;width:36px}.home-screen{min-height:340px;padding:15px 0}.home-content h1{font-size:34px}.home-actions{margin-top:18px}.home-content .home-privacy{margin-top:13px}}
