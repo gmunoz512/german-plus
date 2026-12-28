@@ -103,3 +103,19 @@ body:has(.app:not(.home-mode)){background:#090b0a}
 .app.immersive .sweep-actions .text-button{min-height:40px;padding:5px 4px;color:#f6f5ed;font-size:12px}
 .app.immersive .camera[data-mode=live] .guide-card span{width:17px;height:17px;border-width:2px}
 @media(max-width:350px){.app.immersive .sweep-copy p{font-size:11px}.app.immersive .sweep-actions{gap:4px}.app.immersive .sweep-actions .button{padding-inline:8px;font-size:13px}.app.immersive .sweep-actions .text-button{font-size:11px}}
+
+/* v5.3: actual measurement output, consistent with the home typography. */
+.centering-measurements{border-block:1px solid #3c4833;margin:18px 0 12px;display:grid;gap:0}
+.centering-measurements[hidden]{display:none}
+.measurement-side{padding:14px 0}
+.measurement-side+.measurement-side{border-top:1px solid #34382e}
+.measurement-label,.ratio-label{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.measurement-label{font-size:12px;color:#d6fa61}
+.measurement-label span:last-child{color:#bdc1b7;font-size:11px}
+.measurement-side p{font-size:12px;color:#bdc1b7;line-height:1.45;margin:8px 0 0}
+.ratio-label{font-size:13px;margin-top:12px}
+.ratio-label strong{color:#f6f5ed;font-size:20px;letter-spacing:-.04em}
+.ratio-bar{height:5px;background:#48502f;margin-top:6px}
+.ratio-bar i{display:block;height:100%;background:#d6fa61;width:50%;border-right:2px solid #10140e}
+.measurement-details{border-top:1px solid #34382e}
+.measurement-details p{font-size:12px;line-height:1.5;color:#bdc1b7}

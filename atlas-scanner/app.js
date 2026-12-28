@@ -1103,7 +1103,7 @@ function accept() {
 
 // Re-open original saved bytes to measure image evidence, independently of
 // live capture. A report is not a condition grade; calibration is absent.
-const evaluationCore=window.AtlasEvaluation;
+const evaluationCore=window.AtlasEvaluation,conditionCore=window.AtlasCondition;
 let evaluationRun=0,evaluationCache=null;
 function evaluationSignature(){return state.sessionId+'|'+Array.from(state.frames,([id,f])=>id+':'+f.frameId+':'+f.blob.size).sort().join('|')}
 async function decodeEvaluationFrame(id,f){
@@ -1115,10 +1115,21 @@ async function decodeEvaluationFrame(id,f){
   const scale=Math.min(1,320/iw,560/ih),w=Math.max(1,Math.round(iw*scale)),h=Math.max(1,Math.round(ih*scale));
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);
-  const source=f.manualCorners?{width:f.metrics.width,height:f.metrics.height}:f.cv?.sourceSize;
-  const corners=f.manualCorners||f.cv?.cornersFull;
-  const quad=source&&corners?corners.map(p=>[p[0]*w/source.width,p[1]*h/source.height]):null;
-  return evaluationCore.evaluatePixels(id,ctx.getImageData(0,0,w,h).data,w,h,quad,core,guideCore,!!f.manualCorners);
+  const source=f.manualCorners?{width:f.metrics.width,height:f.metrics.height}:f.cv?.sourceSize||f.evaluationSeed?.sourceSize;
+  const corners=f.manualCorners||f.cv?.cornersFull||f.evaluationSeed?.cornersFull;
+  // Never use a seed associated with different source dimensions.
+  const compatible=source&&source.width===iw&&source.height===ih&&corners;
+  const quad=compatible?corners.map(p=>[p[0]*w/iw,p[1]*h/ih]):null;
+  const result=evaluationCore.evaluatePixels(id,ctx.getImageData(0,0,w,h).data,w,h,quad,core,guideCore,!!f.manualCorners);
+  // Measurement needs much more spatial detail than live tracking. Cap long
+  // dimension at 1920 to avoid unbounded mobile memory use.
+  const ratio=Math.min(1,1920/Math.max(iw,ih)),mw=Math.max(1,Math.round(iw*ratio)),mh=Math.max(1,Math.round(ih*ratio));
+  c.width=mw;c.height=mh;const full=c.getContext('2d',{willReadFrequently:true});full.drawImage(image,0,0,mw,mh);
+  const seed=compatible?corners.map(p=>[p[0]*mw/iw,p[1]*mh/ih]):null;
+  try{result.condition=conditionCore.measureFrame(id,full.getImageData(0,0,mw,mh).data,mw,mh,seed)}
+  catch(e){result.condition={id,status:'unavailable',reason:'condition analysis failed',centering:null,edges:[],corners:[],surface:[]}}
+  c.width=1;c.height=1;
+  return result;
  }catch(e){return {id,decoded:false,outline:'unavailable',detail:false,lighting:'unknown',quality:null}}
  finally{image?.close?.()}
 }
@@ -1126,14 +1137,35 @@ function renderEvaluation(r){
  $('evaluationStatus').textContent=r.saved===10?'Evaluation complete':'Partial evaluation complete';
  $('evaluationCoverage').textContent=r.coverage_percent+'% coverage';
  $('evaluationProgress').style.width='100%';
- $('gradeStatus').textContent='ESTIMATED CARD GRADE';
- $('gradeResult').textContent='Not determined';
- $('evaluationNotice').textContent='Atlas inspected '+r.decoded+' of '+r.saved+' saved images. '+(r.evidence_status==='checks_passed'?'Image evidence checks passed.':'Some evidence needs review.')+' Condition scoring is not calibrated, so no numerical grade is issued.';
- $('resultCentering').textContent=r.center_outline_agreement+'/2 center outlines checked';
- $('resultCorners').textContent=r.outline_agreement+'/'+r.saved+' outlines agreed or confirmed';
- $('resultEdges').textContent=r.directional_views+'/8 directional views';
- $('resultSurface').textContent=r.detail_views+'/'+r.saved+' detail checks passed';
- $('resultLighting').textContent=r.lighting_warnings+' lighting warning'+(r.lighting_warnings===1?'':'s')+' · '+(r.saved-r.lighting_without_warning-r.lighting_warnings)+' not assessed';
+ const condition=r.condition_measurements,front=condition.front,back=condition.back,fc=front.centering,bc=back.centering;
+ const measured=[fc,bc].filter(c=>c.status==='measured').length;
+ $('gradeStatus').textContent='CONDITION MEASUREMENTS';
+ $('gradeResult').textContent=measured?'Measurements ready':'Measurement incomplete';
+ $('evaluationNotice').textContent='Overall grade: not scored. '+(measured?'Measured printed margins from multiple views. ':'No consistent paired printed and physical outlines. ')+'The overall numerical grade requires front reference measurement and calibrated defect scoring.';
+ const format=v=>Math.round(v);
+ $('frontMeasureStatus').textContent=fc.status==='measured'?fc.views+' views':'Reference needed';
+ $('frontMeasureText').textContent=fc.status==='measured'?format(fc.left)+' / '+format(fc.right)+' L/R · '+format(fc.top)+' / '+format(fc.bottom)+' T/B':'No consistent printed frame; full-art designs require a card-specific reference.';
+ $('backMeasureStatus').textContent=bc.status==='measured'?bc.views+' views':'Unmeasured';
+ $('backMeasureRatios').hidden=bc.status!=='measured';
+ if(bc.status==='measured'){
+  $('backLR').textContent=format(bc.left)+' / '+format(bc.right);$('backTB').textContent=format(bc.top)+' / '+format(bc.bottom);
+  $('backLRBar').style.width=bc.left+'%';$('backTBBar').style.width=bc.top+'%';
+ }
+ $('backMeasureText').textContent=bc.status==='measured'?'View-to-view spread: '+bc.left_range.toFixed(1)+' pp horizontal · '+bc.top_range.toFixed(1)+' pp vertical.':'No consistent paired border measurement.';
+ $('centeringMeasurements').hidden=false;
+ const corners=front.corner_windows_observed+back.corner_windows_observed,edges=front.edge_windows_observed+back.edge_windows_observed,surface=front.surface_regions_observed+back.surface_regions_observed;
+ const cornerFlags=front.corner_flags.length+back.corner_flags.length,edgeFlags=front.edge_flags.length+back.edge_flags.length;
+ $('resultCentering').textContent=measured+'/2 sides measured';
+ $('resultCenteringDetail').textContent='Printed-frame balance, not a graded subscore.';
+ $('resultCorners').textContent=corners+'/8 regions observed';
+ $('resultCornerDetail').textContent=cornerFlags+' repeatable bright signal'+(cornerFlags===1?'':'s')+' · no defect verdict';
+ $('resultEdges').textContent=edges+'/64 windows supported';
+ $('resultEdgeDetail').textContent=edgeFlags+' repeatable line deviation'+(edgeFlags===1?'':'s')+' · no defect verdict';
+ $('resultSurface').textContent=surface+'/18 regions observable';
+ $('resultLighting').textContent='Estimated regions; scratches and dents not classified.';
+ const flags=[...front.corner_flags.map(x=>'Front '+x.corner+': '+x.reason),...back.corner_flags.map(x=>'Back '+x.corner+': '+x.reason),...front.edge_flags.map(x=>'Front '+x.edge+' segment '+x.segment+': '+x.reason),...back.edge_flags.map(x=>'Back '+x.edge+' segment '+x.segment+': '+x.reason)];
+ $('measurementObservations').textContent=(flags.length?flags.join(' · '):'No repeatable corner or edge candidate flags in the supported regions.')+' '+(surface<18?'Some surface regions lack two usable views. ':'')+'Printed-frame measurement is not a condition grade.';
+ $('measurementDetails').hidden=false;
  $('evaluationFindings').hidden=false;
 }
 async function evaluateScan(){
@@ -1143,7 +1175,7 @@ async function evaluateScan(){
  $('evaluationCoverage').textContent='0/'+frames.length+' checked';
  $('evaluationProgress').style.width='0%';$('gradeStatus').textContent='CHECKING EVIDENCE';$('gradeResult').textContent='Evaluating…';
  $('evaluationNotice').textContent='Atlas is checking the original scan images on this device.';
- $('evaluationFindings').hidden=true;
+ $('evaluationFindings').hidden=true;$('centeringMeasurements').hidden=true;$('measurementDetails').hidden=true;
  const findings=[];
  for(const [id,f] of frames){
   await new Promise(resolve=>setTimeout(resolve,0));
@@ -1155,6 +1187,7 @@ async function evaluateScan(){
  }
  if(token!==evaluationRun||signature!==evaluationSignature())return;
  const report=evaluationCore.summarize(frames.map(([id])=>id),findings);
+ report.condition_measurements=conditionCore.summarize(findings.map(f=>f.condition).filter(Boolean));
  evaluationCache={signature,report};renderEvaluation(report);
 }
 
@@ -1177,7 +1210,7 @@ function showReview() {
   $('atlasApp').classList.remove('immersive');
   const continuous=sweepSession();
   $('reviewTitle').textContent='Card evaluation.';
-  $('reviewDesc').textContent=(isDemoSession()?'Synthetic demo · ':'')+(state.frames.size===10?'Front and back captured.':state.frames.size+' of 10 evidence views collected · partial scan.');
+  $('reviewDesc').textContent=(isDemoSession()?'Synthetic demo · ':Array.from(state.frames.values()).some(f=>f.importSource)?'Imported scan · ':'')+(state.frames.size===10?'Front and back captured.':state.frames.size+' of 10 evidence views collected · partial scan.');
   $('backBtn').hidden=state.frames.size===10;
   $('reviewEvidence').open=false;
   updateGradeReview();
@@ -1699,6 +1732,8 @@ async function buildExportPackage() {
         capture_slot_id: f.stage,
         cv_frame_id: f.cv ? f.cv.frameId : null,
         image_metadata_same_frame: !!(f.cv && f.frameId != null && f.cv.frameId === f.frameId),
+        analysis_seed:f.evaluationSeed?{source_size:f.evaluationSeed.sourceSize,corners_full_res:f.evaluationSeed.cornersFull}:null,
+        import_source:f.importSource||null,
         cv: f.cv ? {
           corners_full_res: f.cv.cornersFull,
           corners_detect_res: f.cv.cornersDetect,
@@ -1753,7 +1788,7 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.5',
       previous_schema: 'black-label-360.capture.v0.4',
-      scanner_version: 'atlas-v5.2-clear-view',
+      scanner_version: 'atlas-v5.3-condition-measurement',
       automatic_evaluation:evaluationCache?.signature===evaluationSignature()?evaluationCache.report:null,
       device_performance: {
         user_agent: navigator.userAgent,
@@ -1875,9 +1910,36 @@ $('sweepManual').onclick=manualMode;
 $('sweepStop').onclick=()=>{sweepObserver.clear();stopCamera();state.demo=false;updateCamera();};
 $('switchScanMode').onclick=()=>sweepMode()?manualMode():startSweepMode();
 $('uploadBtn').onclick = $('chooseBtn').onclick = () => $('fileInput').click();
+async function importScanZip(file){
+ if(state.starting||captureLock.isBusy())return;
+ if(file.size>100*1024*1024){alert('Scan ZIP exceeds 100 MB.');return}
+ state.starting=true;
+ try{
+  const pkg=await window.AtlasImport.parseScan(new Uint8Array(await file.arrayBuffer()),sha);
+  if(state.frames.size&&!confirm('Replace the current scan with this saved ZIP?'))return;
+  evaluationRun++;evaluationCache=null;clearPending();state.demo=false;stopCamera();
+  for(const f of state.frames.values()){URL.revokeObjectURL(f.url);if(f.rectifiedUrl)URL.revokeObjectURL(f.rectifiedUrl)}
+  state.frames.clear();perf.reset();lastCameraSettings=null;state.sessionId=new Date().toISOString().replace(/[:.]/g,'-');
+  state.mode='sweep';sweepState.used=true;sweepState.side='front';sweepObserver.clear();
+  resetGradeReview();$('researchConsent').checked=false;$('rightsConsent').checked=false;$('cardName').value=pkg.cardName;$('variant').value=pkg.variant;$('exportStatus').textContent='';
+  for(const f of pkg.frames){
+   const blob=new Blob([f.data],{type:f.mime}),frameId=++frameCounter;
+   state.frames.set(f.id,{blob,url:URL.createObjectURL(blob),rectifiedBlob:null,rectifiedUrl:null,rectifiedSource:null,
+    manualCorners:null,cv:null,evaluationSeed:f.seed,metrics:f.seed?{width:f.seed.sourceSize.width,height:f.seed.sourceSize.height}:{},
+    method:f.synthetic?'synthetic-demo':'imported-atlas-zip',importSource:f.synthetic?'synthetic-demo':'atlas-scan-zip',acquisition:'imported_session',
+    originalBytesPreserved:true,originalFileName:f.name,auto:false,frameId,capturedAt:f.capturedAt,stage:f.id,angle_confirmed_manually:false});
+  }
+  sweepState.finished={front:coveredOn('front').size===5,back:coveredOn('back').size===5};
+  sweepState.phase=state.frames.size===10?'done':'active';
+  sweepState.side=coveredOn('front').size<5?'front':'back';setSweepStage();
+  showReview();
+ }catch(e){alert('Could not open Atlas scan ZIP: '+e.message)}
+ finally{state.starting=false;$('fileInput').value=''}
+}
 $('fileInput').onchange = e => {
   const file = e.target.files[0];
   if (!file) return;
+  if(/\.zip$/i.test(file.name)||file.type==='application/zip'){importScanZip(file);return;}
   if(isDemoSession()){alertCamera('Start a new session before importing real card photos.');$('fileInput').value='';return;}
   state.mode='manual';
   if (!$('homeScreen').hidden) showScan();else{update();updateCamera();}

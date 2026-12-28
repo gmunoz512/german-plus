@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-5.2">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-5.3">
 <link rel="stylesheet" href="atlas-pixel.css?v=4.4">
 <link rel="stylesheet" href="atlas-home.css?v=4.6">
-<link rel="stylesheet" href="atlas-experience.css?v=5.2">
+<link rel="stylesheet" href="atlas-experience.css?v=5.3">
 </head>
 <body>
 <main class="app home-mode" id="atlasApp">
@@ -33,7 +33,7 @@
       <div class="home-actions">
         <button class="home-primary" id="homeStartBtn" type="button">Start scan</button>
         <div class="home-secondary-row">
-          <button class="home-secondary" id="homeUploadBtn" type="button">Upload photo</button>
+          <button class="home-secondary" id="homeUploadBtn" type="button">Open photo / ZIP</button>
           <button class="home-demo" id="homeDemoBtn" type="button">Try a demo</button>
         </div>
         <button class="home-secondary" id="homeReviewBtn" type="button" hidden>Review captures</button>
@@ -104,7 +104,7 @@
     <label class="auto-row" id="legacyAutoRow"><input type="checkbox" id="autoCapture"><span><strong>Experimental auto capture</strong><small>Off by default · not validated on real cards</small></span></label>
     <details class="diagnostic-details" id="diagnostics"><summary>Advanced diagnostics</summary><div class="cv-status" id="cvStatus" aria-live="polite">Corner tracking idle. Enable the camera or run the synthetic demo.</div><p class="fine">Auto capture fires when pose, stability, blur, glare, print-content and reliability checks pass continuously for about 750 ms, with independent boundary agreement on real photos. Manual shutter always works.</p></details>
   </details>
-  <input type="file" hidden accept="image/*" id="fileInput">
+  <input type="file" hidden accept="image/*,.zip,application/zip" id="fileInput">
   <p class="camera-foot" id="cameraFoot">Scan images stay on this device until exported.</p>
  </div>
 
@@ -115,11 +115,20 @@
    <div class="evaluation-top"><span id="evaluationStatus" role="status">Analyzing scan…</span><span id="evaluationCoverage">0%</span></div>
    <div class="eval-progress"><div id="evaluationProgress"></div></div>
    <div class="grade-header"><div><p id="gradeStatus">Checking captured evidence</p><h2 class="grade-result" id="gradeResult">Evaluating…</h2></div></div>
-   <p id="evaluationNotice" class="muted">Atlas is checking the saved images on this device.</p>
+   <p id="evaluationNotice" class="muted">Atlas is measuring the saved images on this device.</p>
+   <div id="centeringMeasurements" class="centering-measurements" hidden>
+    <div class="measurement-side"><div class="measurement-label"><span>FRONT</span><span id="frontMeasureStatus">—</span></div><p id="frontMeasureText">—</p></div>
+    <div class="measurement-side"><div class="measurement-label"><span>BACK</span><span id="backMeasureStatus">—</span></div>
+    <div id="backMeasureRatios" hidden>
+      <div class="ratio-label"><span>Left / right</span><strong id="backLR">—</strong></div><div class="ratio-bar"><i id="backLRBar"></i></div>
+      <div class="ratio-label"><span>Top / bottom</span><strong id="backTB">—</strong></div><div class="ratio-bar"><i id="backTBBar"></i></div>
+    </div><p id="backMeasureText">—</p></div>
+   </div>
+   <details id="measurementDetails" class="measurement-details" hidden><summary>Measurement observations</summary><p id="measurementObservations"></p><p class="fine">Measurement prototype. Candidate signals can be lighting, print or foil. Missing flags do not establish mint condition.</p></details>
    <div id="evaluationFindings" class="evaluation-findings" hidden>
-    <div><span>Centering</span><strong id="resultCentering">—</strong><small>Printed margins require measurement.</small></div>
-    <div><span>Corners</span><strong id="resultCorners">—</strong><small>Outline agreement, not corner condition.</small></div>
-    <div><span>Edges</span><strong id="resultEdges">—</strong><small>Directional evidence, not defect detection.</small></div>
+    <div><span>Centering</span><strong id="resultCentering">—</strong><small id="resultCenteringDetail">Printed margins require measurement.</small></div>
+    <div><span>Corners</span><strong id="resultCorners">—</strong><small id="resultCornerDetail">Localized observations, not verified defects.</small></div>
+    <div><span>Edges</span><strong id="resultEdges">—</strong><small id="resultEdgeDetail">Physical boundary windows.</small></div>
     <div><span>Surface</span><strong id="resultSurface">—</strong><small id="resultLighting">Lighting and image detail only.</small></div>
    </div>
    <details id="gradeDetails"><summary>Add my own grade <span id="manualGradeResult"></span></summary>
@@ -137,7 +146,7 @@
  <details id="reviewEvidence" class="review-evidence"><summary>View scan images</summary><div class="review-grid" id="reviewGrid"></div></details>
  <details class="panel export-panel"><summary>Export scan</summary><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. Any grade you entered is labeled as your own assessment.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></details><button id="resetBtn" class="home-primary new-scan" type="button">New scan <span aria-hidden="true">→</span></button>
 </section>
-<footer><span>Atlas 360 · v5.2</span><span>Research prototype · Evidence evaluation</span></footer>
+<footer><span>Atlas 360 · v5.3</span><span>Research prototype · Evidence evaluation</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
@@ -166,8 +175,10 @@
 </div></dialog>
 <script src="atlas-guide.js?v=4.9"></script>
 <script src="atlas-sweep.js?v=5.2"></script>
+<script src="atlas-condition.js?v=5.3"></script>
+<script src="atlas-import.js?v=5.3"></script>
 <script src="atlas-evaluation.js?v=5.1"></script>
-<script src="app.js?v=atlas-ui-5.2"></script>
+<script src="app.js?v=atlas-ui-5.3"></script>
 <script src="atlas-home.js?v=4.6" defer></script>
 </body>
 </html>
