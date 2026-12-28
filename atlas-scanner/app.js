@@ -86,6 +86,7 @@ function saySweep(title,hint){
 }
 function updateSweepUI(){
  const on=sweepMode(),live=!!state.stream||state.demo,pending=!!state.pending;
+ $('atlasApp').classList.toggle('immersive',on&&live&&!pending&&!$('scanScreen').hidden);
  $('cameraBox').dataset.sweep=String(on);
  $('countSuffix').textContent=on?'/2':'/10';
  $('legacyAutoRow').hidden=on;
@@ -97,6 +98,8 @@ function updateSweepUI(){
  setHidden('liveFeedback',on||!live||pending);
  if(!on)return;
  const side=sweepState.side,covered=coveredOn(side),next=sweepCore.nextMissing(covered);
+ $('sweepTarget').textContent=sweepState.phase==='flip'?'NEXT · BACK':sweepSideName(side).toUpperCase()+' · '+(next==='straight'?'CENTER':next?next.toUpperCase()+' EDGE':'COMPLETE');
+ $('cameraBox').dataset.target=next||'done';
  const total=coveredOn('front').size+coveredOn('back').size;
  const completeSides=Number(sweepState.finished.front)+Number(sweepState.finished.back);
  const pct=Math.round(sweepCore.progress(covered)*100);
@@ -171,8 +174,8 @@ function handleSweepFrame(src,srcW,srcH,img,w,h,p,now,synthetic){
  const result=sweepObserver.observe(obs,baseline,covered,now);
  const next=sweepCore.nextMissing(covered);
  if(!next){finishSweepSide(true);return}
- const cue={straight:'Hold the phone centered',left:'Move toward the left edge',top:'Move toward the top edge',right:'Move toward the right edge',bottom:'Move toward the bottom edge'};
- const guideHint=next==='straight'?'Keep the card flat and all corners visible.':'Slowly tilt your phone toward the card. No need to tap the shutter.';
+ const cue={straight:'Center the card',left:'Scan left edge ←',top:'Scan top edge ↑',right:'Scan right edge →',bottom:'Scan bottom edge ↓'};
+ const guideHint=next==='straight'?'Keep the card flat and all corners visible.':'Move your phone toward the highlighted edge; keep the card flat.';
  if(result.ready){
   saySweep('Collecting scan evidence…','Keep the card in view.');
   sweepObserver.clear();captureSweepCandidate(src,srcW,srcH,obs,result.key,synthetic);return;
@@ -182,7 +185,7 @@ function handleSweepFrame(src,srcW,srcH,img,w,h,p,now,synthetic){
  else if(result.reason==='close')saySweep('Move closer','Keep the whole card in view.');
  else if(result.reason==='focus')saySweep('Slow down','Keep the card sharp and let the camera focus.');
  else if(result.reason==='glare')saySweep('Adjust the light','Avoid blown-out reflections.');
- else if(result.reason==='candidate')saySweep('Keep moving slowly','Collecting this viewpoint automatically.');
+ else if(result.reason==='candidate')saySweep(cue[next],'Hold briefly while Atlas collects this view.');
  else saySweep(cue[next],guideHint);
 }
 // Freeze and recheck a frame on acceptance, without opening a manual
@@ -207,6 +210,7 @@ async function captureSweepCandidate(src,w,h,observation,key,synthetic){
    const fresh=fit||guideCore.acquireProposal(pixels,sw,sh);
    points=fresh?.p||null;
   }
+  if(!synthetic&&points&&!visibleInPreview(points,displayedRect(w,h),sw,sh))return;
   const checked=sweepObservation(pixels,sw,sh,points);
   const verdict=sweepCore.assess(checked,sideBaseline(side),coveredOn(side));
   if(verdict.key!==key)return;
@@ -225,7 +229,7 @@ async function captureSweepCandidate(src,w,h,observation,key,synthetic){
  }catch(e){alertCamera('Could not save this sample. Keep scanning or use manual capture.');}
  finally{captureLock.end(txn);}
  if(saved){
-  setSweepStage();updateSweepUI();saySweep('View collected','Keep sweeping around the card.');
+  setSweepStage();updateSweepUI();const next=sweepCore.nextMissing(coveredOn(side));saySweep(next?'Scan '+next+' edge':'Side complete','Follow the highlighted edge.');
   if(navigator.vibrate)navigator.vibrate(20);
   if(coveredOn(side).size===5)finishSweepSide(true);
  }
@@ -238,8 +242,16 @@ function drawSweepRails(ctx,corners,rect,w,h){
  for(let i=0;i<4;i++){
   const a=points[i],b=points[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<10)continue;
   const nx=dy/length*7,ny=-dx/length*7;
-  ctx.strokeStyle=covered.has(keys[i])?'#9fe8ae':keys[i]===next?'#efd5a3':'#ffffff55';
-  ctx.beginPath();ctx.moveTo(a[0]+dx*.13+nx,a[1]+dy*.13+ny);ctx.lineTo(a[0]+dx*.87+nx,a[1]+dy*.87+ny);ctx.stroke();
+  const active=keys[i]===next;
+  ctx.strokeStyle=active?'#d6fa61':covered.has(keys[i])?'#9fe8ae':'#ffffff66';
+  ctx.lineWidth=active?6:2;
+  ctx.shadowColor=active?'#d6fa6180':'transparent';ctx.shadowBlur=active?10:0;
+  ctx.beginPath();ctx.moveTo(a[0]+dx*.08+nx,a[1]+dy*.08+ny);ctx.lineTo(a[0]+dx*.92+nx,a[1]+dy*.92+ny);ctx.stroke();
+  if(active){
+   const mx=(a[0]+b[0])/2+nx*4,my=(a[1]+b[1])/2+ny*4;
+   ctx.shadowBlur=0;ctx.fillStyle='#d6fa61';ctx.beginPath();
+   ctx.moveTo(mx+nx,my+ny);ctx.lineTo(mx-nx+dx/length*9,my-ny+dy/length*9);ctx.lineTo(mx-nx-dx/length*9,my-ny-dy/length*9);ctx.closePath();ctx.fill();
+  }
  }
  ctx.restore();
 }
@@ -260,8 +272,7 @@ function gradeAssessment(){
 }
 function updateGradeReview(){
  const a=gradeAssessment();
- $('gradeResult').textContent=a.overall==null?'—':String(a.overall);
- $('gradeStatus').textContent=a.overall==null?'No automated grade available':'Your estimate · not scanner-generated';
+ $('manualGradeResult').textContent=a.overall==null?'':String(a.overall)+' · self-assessed';
 }
 function resetGradeReview(){
  for(const id of ['gradeCentering','gradeCorners','gradeEdges','gradeSurface','gradeOverall','gradeNotes'])$(id).value='';
@@ -1097,6 +1108,63 @@ function accept() {
   if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
 }
 
+// Re-open original saved bytes to measure image evidence, independently of
+// live capture. A report is not a condition grade; calibration is absent.
+const evaluationCore=window.AtlasEvaluation;
+let evaluationRun=0,evaluationCache=null;
+function evaluationSignature(){return state.sessionId+'|'+Array.from(state.frames,([id,f])=>id+':'+f.frameId+':'+f.blob.size).sort().join('|')}
+async function decodeEvaluationFrame(id,f){
+ let image=null;
+ try{
+  if(typeof createImageBitmap==='function'){try{image=await createImageBitmap(f.blob)}catch(e){}}
+  if(!image){image=new Image();image.src=f.url;await image.decode()}
+  const iw=image.width||image.naturalWidth,ih=image.height||image.naturalHeight;
+  const scale=Math.min(1,320/iw,560/ih),w=Math.max(1,Math.round(iw*scale)),h=Math.max(1,Math.round(ih*scale));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);
+  const source=f.manualCorners?{width:f.metrics.width,height:f.metrics.height}:f.cv?.sourceSize;
+  const corners=f.manualCorners||f.cv?.cornersFull;
+  const quad=source&&corners?corners.map(p=>[p[0]*w/source.width,p[1]*h/source.height]):null;
+  return evaluationCore.evaluatePixels(id,ctx.getImageData(0,0,w,h).data,w,h,quad,core,guideCore,!!f.manualCorners);
+ }catch(e){return {id,decoded:false,outline:'unavailable',detail:false,lighting:'unknown',quality:null}}
+ finally{image?.close?.()}
+}
+function renderEvaluation(r){
+ $('evaluationStatus').textContent=r.saved===10?'Evaluation complete':'Partial evaluation complete';
+ $('evaluationCoverage').textContent=r.coverage_percent+'% coverage';
+ $('evaluationProgress').style.width='100%';
+ $('gradeStatus').textContent='ESTIMATED CARD GRADE';
+ $('gradeResult').textContent='Not determined';
+ $('evaluationNotice').textContent='Atlas inspected '+r.decoded+' of '+r.saved+' saved images. '+(r.evidence_status==='checks_passed'?'Image evidence checks passed.':'Some evidence needs review.')+' Condition scoring is not calibrated, so no numerical grade is issued.';
+ $('resultCentering').textContent=r.center_outline_agreement+'/2 center outlines checked';
+ $('resultCorners').textContent=r.outline_agreement+'/'+r.saved+' outlines agreed or confirmed';
+ $('resultEdges').textContent=r.directional_views+'/8 directional views';
+ $('resultSurface').textContent=r.detail_views+'/'+r.saved+' detail checks passed';
+ $('resultLighting').textContent=r.lighting_warnings+' lighting warning'+(r.lighting_warnings===1?'':'s')+' · '+(r.saved-r.lighting_without_warning-r.lighting_warnings)+' not assessed';
+ $('evaluationFindings').hidden=false;
+}
+async function evaluateScan(){
+ const token=++evaluationRun,signature=evaluationSignature(),frames=Array.from(state.frames);
+ if(evaluationCache?.signature===signature){renderEvaluation(evaluationCache.report);return}
+ $('evaluationStatus').textContent='Analyzing scan…';
+ $('evaluationCoverage').textContent='0/'+frames.length+' checked';
+ $('evaluationProgress').style.width='0%';$('gradeStatus').textContent='CHECKING EVIDENCE';$('gradeResult').textContent='Evaluating…';
+ $('evaluationNotice').textContent='Atlas is checking the original scan images on this device.';
+ $('evaluationFindings').hidden=true;
+ const findings=[];
+ for(const [id,f] of frames){
+  await new Promise(resolve=>setTimeout(resolve,0));
+  if(token!==evaluationRun||$('reviewScreen').hidden)return;
+  findings.push(await decodeEvaluationFrame(id,f));
+  if(token!==evaluationRun||$('reviewScreen').hidden)return;
+  $('evaluationCoverage').textContent=findings.length+'/'+frames.length+' checked';
+  $('evaluationProgress').style.width=Math.round(findings.length/frames.length*100)+'%';
+ }
+ if(token!==evaluationRun||signature!==evaluationSignature())return;
+ const report=evaluationCore.summarize(frames.map(([id])=>id),findings);
+ evaluationCache={signature,report};renderEvaluation(report);
+}
+
 function showReview() {
   if (captureLock.isBusy()) {
     $('cvStatus').innerHTML = '<strong>Capture in progress.</strong> ' +
@@ -1113,10 +1181,12 @@ function showReview() {
   setHidden('homeBtn', false);
   setHidden('scanScreen', true);
   setHidden('reviewScreen', false);
+  $('atlasApp').classList.remove('immersive');
   const continuous=sweepSession();
-  $('reviewTitle').textContent=continuous?(sweepState.finished.front&&sweepState.finished.back?'Scan review':'Partial scan review'):(state.frames.size===10?'Scan complete':'Review your captures');
-  $('reviewDesc').textContent=continuous?['front','back'].map(side=>sweepSideName(side)+' · '+Math.round(sweepCore.progress(coveredOn(side))*100)+'% coverage').join('   /   ')+(state.frames.size<10?' · Partial evidence':' · Directional evidence collected'):state.frames.size+' views saved. Review the image evidence before exporting.';
-  $('reviewEvidence').open=!continuous;
+  $('reviewTitle').textContent='Card evaluation.';
+  $('reviewDesc').textContent=(isDemoSession()?'Synthetic demo · ':'')+(state.frames.size===10?'Front and back captured.':state.frames.size+' of 10 evidence views collected · partial scan.');
+  $('backBtn').hidden=state.frames.size===10;
+  $('reviewEvidence').open=false;
   updateGradeReview();
   const grid = $('reviewGrid'); grid.replaceChildren();
   ['front', 'back'].forEach(side => {
@@ -1156,6 +1226,8 @@ function showReview() {
   });
   $('exportBtn').disabled = state.frames.size === 0;
   window.scrollTo({ top: 0, behavior: 'instant' });
+  requestAnimationFrame(()=>{if(!$('reviewScreen').hidden){$('reviewTitle').focus?.({preventScroll:true});window.scrollTo(0,0);}});
+  evaluateScan();
 }
 
 // Local-only saved frame viewer. Never changes the image or its metadata.
@@ -1188,6 +1260,7 @@ $('closeImage').onclick = () => $('imageDialog').close();
 $('imageDialog').addEventListener('close', () => $('imageDetail').removeAttribute('src'));
 
 function showScan() {
+  evaluationRun++;
   setHidden('homeScreen', true);
   $('atlasApp').classList.remove('home-mode');
   setHidden('homeBtn', false);
@@ -1208,6 +1281,7 @@ function showHome() {
     return;
   }
   if (state.pending && !confirm('Discard this unsaved frame? Your saved views will stay.')) return;
+  evaluationRun++;
   clearPending();
   state.demo = false;
   stopCamera();
@@ -1215,13 +1289,14 @@ function showHome() {
   const done=n===10||(sweepState.finished.front&&sweepState.finished.back);
   $('homeTitle').textContent = done ? (n===10?'Scan complete.':'Review your scan.') : n > 0 ? 'Continue your scan.' : 'Let’s get grails.';
   $('homeSubtitle').textContent = n ? 'Scan evidence saved on your device' : 'Continuous scan · Front and back';
-  $('homeStartBtn').textContent = done ? 'Review scan' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
+  $('homeStartBtn').textContent = done ? 'View evaluation' : isDemoSession() ? 'Resume demo' : n > 0 ? 'Resume scan' : 'Start scan';
   setHidden('homeUploadBtn', done || isDemoSession());
   setHidden('homeDemoBtn', n > 0);
   setHidden('homeReviewBtn', n === 0 || done);
   setHidden('scanScreen', true);
   setHidden('reviewScreen', true);
   setHidden('homeBtn', true);
+  $('atlasApp').classList.remove('immersive');
   $('atlasApp').classList.add('home-mode');
   setHidden('homeScreen', false);
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1233,7 +1308,7 @@ function reset() {
     URL.revokeObjectURL(f.url);
     if (f.rectifiedUrl) URL.revokeObjectURL(f.rectifiedUrl);
   });
-  state.frames.clear();
+  state.frames.clear();evaluationRun++;evaluationCache=null;
   state.mode='sweep';sweepState.side='front';sweepState.phase='active';sweepState.finished={front:false,back:false};sweepState.used=false;sweepObserver.clear();resetGradeReview();
   perf.reset(); // per-card/session telemetry, never carry samples over
   clearPending();
@@ -1259,15 +1334,20 @@ function clearOverlay() {
 function displayedRect(srcW, srcH) {
   // The overlay and source share the same inner box, excluding the outer border.
   const box = $('overlay').getBoundingClientRect();
-  const scale = Math.min(box.width / srcW, box.height / srcH);
+  const cover=$('atlasApp').classList.contains('immersive')&&!state.demo;
+  const scale = (cover?Math.max:Math.min)(box.width / srcW, box.height / srcH);
   const w = srcW * scale, h = srcH * scale;
   return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h, boxW: box.width, boxH: box.height };
 }
 
-// The static target fits the actual visible video, not the letterboxed container.
+// Prevent a full-bleed preview from accepting corners hidden beyond its crop.
+function visibleInPreview(points,rect,w,h){
+ return points.every(p=>{const x=rect.x+p[0]/w*rect.w,y=rect.y+p[1]/h*rect.h;return x>=12&&x<=rect.boxW-12&&y>=12&&y<=rect.boxH-12});
+}
+// The static target fits the visible viewport even when the video is cropped.
 function syncFrameGuide(rect) {
   if (!rect.w || !rect.h) return;
-  const height = Math.floor(Math.min(rect.h * 0.76, rect.w * 0.86 / core.CARD_ASPECT));
+  const height = Math.floor(Math.min(rect.h * 0.76, rect.w * 0.86 / core.CARD_ASPECT, rect.boxH*.57, rect.boxW*.74/core.CARD_ASPECT));
   const guide = $('guideCard');
   const width = Math.floor(height * core.CARD_ASPECT);
   if (guide.style.width !== width + 'px') guide.style.width = width + 'px';
@@ -1323,7 +1403,7 @@ function drawDemo(now) {
 
 // Draw the video pixels ourselves; the native iOS video compositor can
 // display a smaller intrinsic image than its CSS box. Both the image and
-// the guide now use the exact same measured contain rectangle.
+// the guide now use the exact same measured display rectangle.
 function drawLivePreview(src,srcW,srcH,rect) {
   if(!rect.w||!rect.h)return;
   const c=$('liveCanvas'), ratio=Math.min(1,960/Math.max(srcW,srcH));
@@ -1499,8 +1579,12 @@ function cvLoop(now) {
   if(sweepMode()){
     resetHold();
     const supported=state.demo?(det?.corners||null):(draft?.p||(agreed?det?.corners:null));
-    if(supported&&outline!=='guide')drawSweepRails(octx,supported,rect,DETECT_W,detectH);
-    handleSweepFrame(src,srcW,srcH,img,DETECT_W,detectH,supported,now,state.demo);
+    if(supported&&!state.demo&&!visibleInPreview(supported,rect,DETECT_W,detectH)){
+      sweepObserver.clear();saySweep('Recenter the card','Move back until all four corners are visible on screen.');
+    }else{
+      if(supported)drawSweepRails(octx,supported,rect,DETECT_W,detectH);
+      handleSweepFrame(src,srcW,srcH,img,DETECT_W,detectH,supported,now,state.demo);
+    }
   }
   // Auto is still opt-in; a draft alone cannot trigger it. Require current
   // agreement and uninterrupted checks, then re-verify on the frozen frame.
@@ -1666,7 +1750,8 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.5',
       previous_schema: 'black-label-360.capture.v0.4',
-      scanner_version: 'atlas-v5.0-continuous-sweep',
+      scanner_version: 'atlas-v5.1-immersive-evaluation',
+      automatic_evaluation:evaluationCache?.signature===evaluationSignature()?evaluationCache.report:null,
       device_performance: {
         user_agent: navigator.userAgent,
         platform: navigator.platform || null,

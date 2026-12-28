@@ -1,0 +1,7 @@
+# Atlas 360 v5.1
+- Continuous camera sweep spans the browser viewport, with aspect-preserving cover mapping and on-screen corner checks both during observation and when a source frame is frozen. Synthetic demo retains its full scene for testability. Native browser chrome cannot be hidden by a normal web app.
+- Active edge is named in the live status, direction arrow shown, and the tracked edge is drawn in lime with an arrow. Both sides still use a continuous sweep; flip acknowledgment remains mandatory.
+- Scan and evaluation inherit the homepage's Geist Pixel Circle typeface, lime action color, restrained near-black surfaces, and squared controls.
+- Completing both sides automatically opens Card evaluation and re-decodes originals for local image-evidence checks (detector agreement, detail and lighting). The report is separate from user-entered grades; no numerical grade or Black Label eligibility is inferred. It also works for incomplete captures and exports metadata only if evaluation completed.
+- Manual assessments and export are secondary disclosure panels; consent remains opt-in. No uploaded scan material is included in this repo.
+- Tests: original guide and sweep tests, new evaluation tests, simulated DOM/camera integration covering partial and complete demo, real-image evidence analysis using the supplied scan (not persisted or trained on). Physical iPhone camera/UI verification remains pending.

@@ -1,0 +1,78 @@
+/* Extend the existing home design language, with an immersive camera stage. */
+.app:not(.home-mode),dialog{
+ --atlas-type:"Geist Pixel Circle",ui-monospace,monospace;--atlas-lime:#d6fa61;
+ --atlas-white:#f6f5ed;--atlas-muted:#bdc1b7;--atlas-line:#34382e;
+ font-family:var(--atlas-type);font-weight:500;font-synthesis:none;
+ color:var(--atlas-white);--muted:var(--atlas-muted);--gold:var(--atlas-lime);--line:var(--atlas-line);
+}
+body:has(.app:not(.home-mode)){background:#090b0a}
+.app:not(.home-mode) .brand .mark{display:none}
+.app:not(.home-mode) .brand strong{font:500 26px/1 var(--atlas-type);letter-spacing:-.04em}
+.app:not(.home-mode) .brand strong span{font:inherit;color:#e5be79;margin-left:8px}
+.app:not(.home-mode) :is(button, input,select,textarea),dialog :is(button,input,select,textarea){font-family:var(--atlas-type)}
+.app:not(.home-mode) :is(h1,h2,h3,strong,b,button),dialog :is(h2,button){font-weight:500}
+.app:not(.home-mode) .gold,dialog .gold{background:var(--atlas-lime);border-color:var(--atlas-lime);color:#11150b;box-shadow:none;border-radius:3px}
+.app:not(.home-mode) :is(.panel,.scan-tool,.secondary,.review-card,.scanner-settings),dialog{border-radius:3px;border-color:var(--atlas-line)}
+.app:not(.home-mode) .help-btn{border:1px solid #55594e;border-radius:2px;min-width:42px;height:42px;color:var(--atlas-white)}
+.app:not(.home-mode) .help-label{display:none}
+.app:not(.home-mode) .home-nav{color:var(--atlas-white);font-size:14px}
+.app:not(.home-mode) .top{min-height:64px}
+.app:not(.home-mode) .scan-kicker{color:var(--atlas-lime)}
+/* Full-bleed live sweep: the canvas and overlay are physically aligned by displayedRect. */
+.app.immersive{max-width:none;margin:0;padding:0}
+.app.immersive .top{position:fixed;z-index:20;top:0;left:0;right:0;margin:0;padding:max(9px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));min-height:60px;border:0;background:linear-gradient(#090b0aeb,#090b0a80,transparent)}
+.app.immersive #scanScreen,.app.immersive .capture-main{position:fixed;inset:0;display:block;padding:0;margin:0;max-width:none;width:100%;height:100%;overflow:hidden}
+.app.immersive .camera[data-mode=live]{position:absolute;inset:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;background:#090b0a;overflow:hidden}
+.app.immersive .camera[data-mode=live]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(to bottom,#090b0ab3 0%,transparent 24%,transparent 60%,#090b0add 89%,#090b0af5 100%)}
+.app.immersive .scan-heading,.app.immersive .scanner-settings,.app.immersive .camera-foot,.app.immersive footer{display:none}
+.app.immersive .scan-tools{position:fixed;z-index:21;top:max(61px,calc(env(safe-area-inset-top) + 51px));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));display:flex;margin:0;gap:8px}
+.app.immersive .scan-tool{flex:1;background:#11150ed9;border:1px solid #818a7280;color:var(--atlas-white);backdrop-filter:blur(8px);padding:9px;min-height:38px}
+.app.immersive .scan-tool .tool-state{color:#d4d9ca}
+.app.immersive .sweep-panel{position:fixed;z-index:22;bottom:0;left:0;right:0;margin:0;padding:15px max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:#090b0ad6;border:0;border-top:1px solid #c7d0ba45;border-radius:0;backdrop-filter:blur(12px);max-width:none}
+.app.immersive .sweep-guidance{grid-template-columns:76px minmax(0,1fr);gap:14px}
+.app.immersive .sweep-dial{width:76px;height:76px}
+.app.immersive .sweep-dial-center{width:59px;height:59px;background:#10150f;border-radius:50%}
+.app.immersive .sweep-copy strong{font-size:clamp(17px,4.9vw,25px);line-height:1.12;color:#f6f5ed;letter-spacing:-.035em}
+.app.immersive .sweep-copy p{font-size:13px;color:#dde5d8;margin:5px 0}
+.sweep-target{color:#d6fa61;display:block;font-size:11px;letter-spacing:.035em;margin:0 0 6px}
+.app.immersive .sweep-coverage{color:#d6fa61;font-size:11px}
+.app.immersive .sweep-actions{margin-top:12px;gap:12px}
+.app.immersive .sweep-actions .button{min-height:44px}
+.app.immersive .sweep-actions .text-button{color:#e8eadd;font-size:12px;min-height:44px}
+.app.immersive .camera[data-mode=live] .guide-card span{border-color:#d6fa61;filter:drop-shadow(0 1px 4px #000)}
+.app.immersive #overlay{z-index:3}
+.app.immersive #cameraError:not([hidden]){position:fixed;z-index:23;top:113px;left:16px;right:16px}
+.app.immersive .sweep-sector[data-next=true]:not([data-done=true]){filter:brightness(1.35)}
+@media(min-width:700px){.app.immersive .sweep-panel{max-width:600px;left:50%;right:auto;width:100%;transform:translateX(-50%)}.app.immersive .scan-tools{max-width:600px;left:50%;right:auto;width:100%;transform:translateX(-50%)}}
+@media(max-height:490px){.app.immersive .sweep-panel{padding-top:6px;padding-bottom:6px}.app.immersive .sweep-guidance{grid-template-columns:56px 1fr}.app.immersive .sweep-dial{width:56px;height:56px}.app.immersive .sweep-dial-center{width:40px;height:40px}.app.immersive .sweep-actions{margin-top:4px}}
+/* Evaluation uses the same precise, high-contrast editorial design as home. */
+#reviewScreen{max-width:760px;margin:0 auto}
+#reviewScreen .section-header{align-items:flex-start;gap:12px}
+#reviewTitle{font-size:clamp(33px,7vw,56px);letter-spacing:-.045em;line-height:1.02;margin:0}
+#reviewDesc{font-size:13px;line-height:1.5;margin:8px 0;color:#bdc1b7}
+#reviewScreen .section-header .button{font-size:12px;white-space:normal}
+#reviewScreen .grade-panel{padding:20px;background:#10140e;border:1px solid #363e31}
+.evaluation-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:#d6fa61}
+.eval-progress{height:3px;background:#3b4236;margin:10px 0 22px}
+#evaluationProgress{height:100%;width:0;background:#d6fa61;transition:width .2s}
+#reviewScreen .grade-header{display:block}
+#reviewScreen .grade-header p{color:#bdc1b7;font-size:12px}
+#reviewScreen .grade-result{font-size:clamp(28px,7vw,47px);color:#f6f5ed;letter-spacing:-.035em;line-height:1.1;margin:8px 0}
+#evaluationNotice{line-height:1.5;font-size:13px;color:#c2caba}
+.evaluation-findings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid #34382e;margin:18px 0}
+.evaluation-findings[hidden]{display:none}
+.evaluation-findings>div{display:flex;flex-direction:column;gap:7px;padding:14px 10px 14px 0;min-width:0}
+.evaluation-findings>div:nth-child(even){border-left:1px solid #34382e;padding-left:12px}
+.evaluation-findings>div:nth-child(n+3){border-top:1px solid #34382e}
+.evaluation-findings span{font-size:12px;color:#b4bcb0}
+.evaluation-findings strong{font-size:15px;color:#d6fa61;overflow-wrap:anywhere}
+.evaluation-findings small{font-size:11px;line-height:1.45;color:#bdc1b7}
+#reviewScreen summary{cursor:pointer;font-size:15px;color:#f6f5ed;padding:10px 0}
+#reviewScreen .export-panel{background:transparent;margin:10px 0;padding:8px 14px}
+#reviewScreen .new-scan{width:100%;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;background:#d6fa61;color:#11150b;border:0;border-radius:3px;font-size:18px;margin-top:16px;min-height:55px}
+#manualGradeResult{color:#d6fa61}
+@media(prefers-reduced-motion:reduce){.eval-progress>div{transition:none}}
+.app.immersive .sector-top[data-next=true]{border-top-color:#d6fa61}
+.app.immersive .sector-right[data-next=true]{border-right-color:#d6fa61}
+.app.immersive .sector-bottom[data-next=true]{border-bottom-color:#d6fa61}
+.app.immersive .sector-left[data-next=true]{border-left-color:#d6fa61}
