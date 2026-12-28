@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="description" content="Guided multi-angle card image capture.">
 <title>Atlas 360 · Card scanner</title>
-<link rel="stylesheet" href="styles.css?v=atlas-ui-5.1">
+<link rel="stylesheet" href="styles.css?v=atlas-ui-5.2">
 <link rel="stylesheet" href="atlas-pixel.css?v=4.4">
 <link rel="stylesheet" href="atlas-home.css?v=4.6">
-<link rel="stylesheet" href="atlas-experience.css?v=5.1">
+<link rel="stylesheet" href="atlas-experience.css?v=5.2">
 </head>
 <body>
 <main class="app home-mode" id="atlasApp">
@@ -45,7 +45,7 @@
 <section id="scanScreen" class="scan-layout" hidden>
  <div class="capture-main">
   <div class="scan-heading"><div id="stageKicker" class="scan-kicker">Side 1 of 2</div><h1 id="stageTitle">Scan the front</h1><p id="stageInstruction">Move your phone slowly around the card. Keep all four corners visible.</p></div>
-  <div class="scan-tools" aria-label="Scan options">
+  <div class="scan-tools" id="scanTools" aria-label="Scan options">
     <button type="button" id="progressBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="progressDialog"><span>Progress</span><span class="tool-count"><b id="count">0</b><span id="countSuffix">/2</span></span><span class="chevron" aria-hidden="true"></span></button>
     <button type="button" id="cardDetailsBtn" class="scan-tool" aria-haspopup="dialog" aria-controls="cardDetailsDialog"><span>Card details</span><span id="cardDetailsState" class="tool-state">Optional</span><span class="chevron" aria-hidden="true"></span></button>
   </div>
@@ -69,7 +69,7 @@
         <span class="sweep-sector sector-top" data-sector="top"></span><span class="sweep-sector sector-right" data-sector="right"></span><span class="sweep-sector sector-bottom" data-sector="bottom"></span><span class="sweep-sector sector-left" data-sector="left"></span>
         <div class="sweep-dial-center" id="sweepDialCenter"><span class="sweep-card-icon" aria-hidden="true"></span><b id="sweepPercent">0%</b></div>
       </div>
-      <div class="sweep-copy" role="status"><span id="sweepTarget" class="sweep-target">CENTER VIEW</span><strong id="sweepTitle">Finding your card…</strong><p id="sweepHint">Keep all four corners visible.</p><span id="sweepCoverage" class="sweep-coverage">Front · awaiting center view</span></div>
+      <div class="sweep-copy" role="status"><span id="sweepTarget" class="sweep-target">FRONT</span><strong id="sweepTitle">Center card</strong><p id="sweepHint">Keep all four corners visible.</p><span id="sweepCoverage" class="sweep-coverage">Front · awaiting center view</span></div>
     </div>
     <div class="sweep-actions"><button id="sweepFinish" type="button" class="button gold" disabled>Finish front</button><button id="sweepManual" type="button" class="text-button">Manual photo</button><button id="sweepStop" type="button" class="text-button">Pause</button></div>
   </section>
@@ -137,7 +137,7 @@
  <details id="reviewEvidence" class="review-evidence"><summary>View scan images</summary><div class="review-grid" id="reviewGrid"></div></details>
  <details class="panel export-panel"><summary>Export scan</summary><p class="muted">Download a ZIP with your captured images, positions, image-quality observations and SHA-256 file hashes. Any grade you entered is labeled as your own assessment.</p><label class="confirm-check"><input id="researchConsent" type="checkbox"> I consent to sharing these photos for research if I choose to send this ZIP.</label><label class="confirm-check"><input id="rightsConsent" type="checkbox"> I confirm I have rights to authorize model-training use of these photos.</label><p class="fine">Both permissions default to off. Photos are not uploaded or automatically used for training.</p><div class="button-row"><button id="shareBtn" class="button secondary">Share scan ZIP</button><button id="exportBtn" class="button gold">Download scan ZIP</button></div><div id="exportStatus" class="fine" role="status"></div></details><button id="resetBtn" class="home-primary new-scan" type="button">New scan <span aria-hidden="true">→</span></button>
 </section>
-<footer><span>Atlas 360 · v5.1</span><span>Research prototype · Evidence evaluation</span></footer>
+<footer><span>Atlas 360 · v5.2</span><span>Research prototype · Evidence evaluation</span></footer>
 </main>
 <dialog id="progressDialog" class="sheet-dialog" aria-labelledby="progressTitle">
   <div class="dialog-inside">
@@ -165,9 +165,9 @@
 <p id="imageObservation" class="fine"></p><button id="imageRetake" class="button gold full">Retake this view</button>
 </div></dialog>
 <script src="atlas-guide.js?v=4.9"></script>
-<script src="atlas-sweep.js?v=5.0"></script>
+<script src="atlas-sweep.js?v=5.2"></script>
 <script src="atlas-evaluation.js?v=5.1"></script>
-<script src="app.js?v=atlas-ui-5.1"></script>
+<script src="app.js?v=atlas-ui-5.2"></script>
 <script src="atlas-home.js?v=4.6" defer></script>
 </body>
 </html>

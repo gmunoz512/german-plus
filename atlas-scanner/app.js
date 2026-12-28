@@ -84,6 +84,10 @@ function saySweep(title,hint){
  if($('sweepTitle').textContent!==title)$('sweepTitle').textContent=title;
  if($('sweepHint').textContent!==hint)$('sweepHint').textContent=hint;
 }
+function cueSweep(reason){
+ const next=sweepCore.nextMissing(coveredOn(sweepState.side));
+ const cue=sweepCore.guidance(next,reason);saySweep(cue.title,cue.hint);
+}
 function updateSweepUI(){
  const on=sweepMode(),live=!!state.stream||state.demo,pending=!!state.pending;
  $('atlasApp').classList.toggle('immersive',on&&live&&!pending&&!$('scanScreen').hidden);
@@ -98,7 +102,7 @@ function updateSweepUI(){
  setHidden('liveFeedback',on||!live||pending);
  if(!on)return;
  const side=sweepState.side,covered=coveredOn(side),next=sweepCore.nextMissing(covered);
- $('sweepTarget').textContent=sweepState.phase==='flip'?'NEXT · BACK':sweepSideName(side).toUpperCase()+' · '+(next==='straight'?'CENTER':next?next.toUpperCase()+' EDGE':'COMPLETE');
+ $('sweepTarget').textContent=sweepState.phase==='flip'?'FRONT COMPLETE':sweepSideName(side).toUpperCase();
  $('cameraBox').dataset.target=next||'done';
  const total=coveredOn('front').size+coveredOn('back').size;
  const completeSides=Number(sweepState.finished.front)+Number(sweepState.finished.back);
@@ -119,7 +123,8 @@ function updateSweepUI(){
  $('sweepFinish').textContent=sweepState.phase==='flip'?'Scan back':side==='front'?'Finish front':'Finish scan';
  $('sweepManual').hidden=sweepState.phase==='flip';
  $('sweepStop').hidden=sweepState.phase==='flip';
- if(sweepState.phase==='flip')saySweep('Front scan saved','Flip the card, then tap Scan back.');
+ if(sweepState.phase==='flip')saySweep('Flip card','Tap Scan back when ready.');
+ else cueSweep();
 }
 function startSweepMode(){
  if(captureLock.isBusy()||state.starting)return;
@@ -159,7 +164,7 @@ function startBackSweep(){
  if(!sweepMode()||sweepState.phase!=='flip'||captureLock.isBusy())return;
  sweepState.side='back';sweepState.phase='active';setSweepStage();
  sweepObserver.clear();tracker.reset();resetGuidedLive();clearOverlay();updateSweepUI();
- saySweep('Find the back of the card','Hold the phone centered, then sweep around the card.');
+ cueSweep();
  if(!state.stream&&!state.demo){if(isDemoSession())startDemo();else startCamera();}
 }
 function sweepObservation(rgba,w,h,p){
@@ -174,19 +179,11 @@ function handleSweepFrame(src,srcW,srcH,img,w,h,p,now,synthetic){
  const result=sweepObserver.observe(obs,baseline,covered,now);
  const next=sweepCore.nextMissing(covered);
  if(!next){finishSweepSide(true);return}
- const cue={straight:'Center the card',left:'Scan left edge ←',top:'Scan top edge ↑',right:'Scan right edge →',bottom:'Scan bottom edge ↓'};
- const guideHint=next==='straight'?'Keep the card flat and all corners visible.':'Move your phone toward the highlighted edge; keep the card flat.';
  if(result.ready){
-  saySweep('Collecting scan evidence…','Keep the card in view.');
+  cueSweep('saving');
   sweepObserver.clear();captureSweepCandidate(src,srcW,srcH,obs,result.key,synthetic);return;
  }
- if(result.reason==='finding')saySweep('Finding your card…','Use a matte, contrasting background.');
- else if(result.reason==='margin')saySweep('Move back slightly','Leave room around all four corners.');
- else if(result.reason==='close')saySweep('Move closer','Keep the whole card in view.');
- else if(result.reason==='focus')saySweep('Slow down','Keep the card sharp and let the camera focus.');
- else if(result.reason==='glare')saySweep('Adjust the light','Avoid blown-out reflections.');
- else if(result.reason==='candidate')saySweep(cue[next],'Hold briefly while Atlas collects this view.');
- else saySweep(cue[next],guideHint);
+ cueSweep(result.reason);
 }
 // Freeze and recheck a frame on acceptance, without opening a manual
 // confirmation dialog. A selected sample is unverified research evidence.
@@ -229,7 +226,7 @@ async function captureSweepCandidate(src,w,h,observation,key,synthetic){
  }catch(e){alertCamera('Could not save this sample. Keep scanning or use manual capture.');}
  finally{captureLock.end(txn);}
  if(saved){
-  setSweepStage();updateSweepUI();const next=sweepCore.nextMissing(coveredOn(side));saySweep(next?'Scan '+next+' edge':'Side complete','Follow the highlighted edge.');
+  setSweepStage();updateSweepUI();cueSweep('saved');
   if(navigator.vibrate)navigator.vibrate(20);
   if(coveredOn(side).size===5)finishSweepSide(true);
  }
@@ -244,14 +241,10 @@ function drawSweepRails(ctx,corners,rect,w,h){
   const nx=dy/length*7,ny=-dx/length*7;
   const active=keys[i]===next;
   ctx.strokeStyle=active?'#d6fa61':covered.has(keys[i])?'#9fe8ae':'#ffffff66';
-  ctx.lineWidth=active?6:2;
-  ctx.shadowColor=active?'#d6fa6180':'transparent';ctx.shadowBlur=active?10:0;
+  ctx.lineWidth=active?4:2;
+  ctx.shadowColor='transparent';ctx.shadowBlur=0;
   ctx.beginPath();ctx.moveTo(a[0]+dx*.08+nx,a[1]+dy*.08+ny);ctx.lineTo(a[0]+dx*.92+nx,a[1]+dy*.92+ny);ctx.stroke();
-  if(active){
-   const mx=(a[0]+b[0])/2+nx*4,my=(a[1]+b[1])/2+ny*4;
-   ctx.shadowBlur=0;ctx.fillStyle='#d6fa61';ctx.beginPath();
-   ctx.moveTo(mx+nx,my+ny);ctx.lineTo(mx-nx+dx/length*9,my-ny+dy/length*9);ctx.lineTo(mx-nx-dx/length*9,my-ny-dy/length*9);ctx.closePath();ctx.fill();
-  }
+
  }
  ctx.restore();
 }
@@ -1337,21 +1330,31 @@ function displayedRect(srcW, srcH) {
   const cover=$('atlasApp').classList.contains('immersive')&&!state.demo;
   const scale = (cover?Math.max:Math.min)(box.width / srcW, box.height / srcH);
   const w = srcW * scale, h = srcH * scale;
-  return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h, boxW: box.width, boxH: box.height };
+  // Measure the actual controls, including wrapped text and safe-area insets.
+  const immersive=$('atlasApp').classList.contains('immersive');
+  const top=immersive?$('scanTools').getBoundingClientRect().bottom-box.top:0;
+  const bottom=immersive&&!$('sweepPanel').hidden?$('sweepPanel').getBoundingClientRect().top-box.top:box.height;
+  const clear=sweepCore.clearViewport(box.width,box.height,top,bottom);
+  return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h, boxW: box.width, boxH: box.height, clear };
 }
 
-// Prevent a full-bleed preview from accepting corners hidden beyond its crop.
+// Do not accept a card hidden by the preview crop OR by live UI controls.
 function visibleInPreview(points,rect,w,h){
- return points.every(p=>{const x=rect.x+p[0]/w*rect.w,y=rect.y+p[1]/h*rect.h;return x>=12&&x<=rect.boxW-12&&y>=12&&y<=rect.boxH-12});
+ return sweepCore.fitsViewport(points,rect,w,h,rect.clear);
 }
-// The static target fits the visible viewport even when the video is cropped.
+// Center the target in the unobstructed camera region, not the whole viewport.
 function syncFrameGuide(rect) {
   if (!rect.w || !rect.h) return;
-  const height = Math.floor(Math.min(rect.h * 0.76, rect.w * 0.86 / core.CARD_ASPECT, rect.boxH*.57, rect.boxW*.74/core.CARD_ASPECT));
-  const guide = $('guideCard');
-  const width = Math.floor(height * core.CARD_ASPECT);
-  if (guide.style.width !== width + 'px') guide.style.width = width + 'px';
-  if (guide.style.height !== height + 'px') guide.style.height = height + 'px';
+  const c=rect.clear;
+  const left=Math.max(c.left,rect.x),right=Math.min(c.right,rect.x+rect.w);
+  const top=Math.max(c.top,rect.y),bottom=Math.min(c.bottom,rect.y+rect.h);
+  const height=Math.floor(Math.min((bottom-top)*.83,(right-left)*.80/core.CARD_ASPECT));
+  if(height<=0)return;
+  const guide=$('guideCard'),width=Math.floor(height*core.CARD_ASPECT);
+  if (guide.style.width !== width+'px')guide.style.width=width+'px';
+  if (guide.style.height !== height+'px')guide.style.height=height+'px';
+  const transform='translate('+Math.round((left+right-rect.boxW)/2)+'px,'+Math.round((top+bottom-rect.boxH)/2)+'px)';
+  if(guide.style.transform!==transform)guide.style.transform=transform;
   $('cameraBox').dataset.feed = 'ready';
 }
 
@@ -1580,7 +1583,7 @@ function cvLoop(now) {
     resetHold();
     const supported=state.demo?(det?.corners||null):(draft?.p||(agreed?det?.corners:null));
     if(supported&&!state.demo&&!visibleInPreview(supported,rect,DETECT_W,detectH)){
-      sweepObserver.clear();saySweep('Recenter the card','Move back until all four corners are visible on screen.');
+      sweepObserver.clear();cueSweep('obstructed');
     }else{
       if(supported)drawSweepRails(octx,supported,rect,DETECT_W,detectH);
       handleSweepFrame(src,srcW,srcH,img,DETECT_W,detectH,supported,now,state.demo);
@@ -1750,7 +1753,7 @@ async function buildExportPackage() {
     const manifest = {
       schema: 'black-label-360.capture.v0.5',
       previous_schema: 'black-label-360.capture.v0.4',
-      scanner_version: 'atlas-v5.1-immersive-evaluation',
+      scanner_version: 'atlas-v5.2-clear-view',
       automatic_evaluation:evaluationCache?.signature===evaluationSignature()?evaluationCache.report:null,
       device_performance: {
         user_agent: navigator.userAgent,
