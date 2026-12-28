@@ -48,7 +48,26 @@ class Observer{
 }
 function nextMissing(covered){return ORDER.find(k=>!covered.has(k))||null}
 function progress(covered){return ORDER.filter(k=>covered.has(k)).length/ORDER.length}
-const api={ORDER,LABELS,sector,assess,Observer,nextMissing,progress};
+// Keep the requested position visible even when tracking is briefly lost.
+function direction(key){
+ return ({straight:'Center card',left:'Tilt left',top:'Tilt up',right:'Tilt right',bottom:'Tilt down'})[key]||'Side complete';
+}
+function guidance(key,reason){
+ const hints={finding:'Hold steady. Avoid strong reflections.',margin:'Back up to show all four corners.',close:'Move a little closer.',focus:'Hold steady for a sharp image.',glare:'Tilt slightly away from bright glare.',candidate:'Hold briefly — view detected.',saving:'Capturing view…',obstructed:'Keep the whole card above the controls.',saved:'View saved. Continue slowly.'};
+ return {title:direction(key),hint:hints[reason]||(key==='straight'?'Keep all four corners visible.':'Tilt slowly; keep all corners visible.')};
+}
+// Screen-space limits for a card fully visible between the top tools and
+// compact bottom dock. Coordinates are local to the overlay.
+function clearViewport(w,h,top=0,bottom=h,margin=10){
+ return {left:margin,right:w-margin,top:Math.max(margin,top+margin),bottom:Math.min(h-margin,bottom-margin)};
+}
+function fitsViewport(points,rect,w,h,bounds){
+ return !!points&&points.length===4&&w>0&&h>0&&points.every(p=>{
+  const x=rect.x+p[0]/w*rect.w,y=rect.y+p[1]/h*rect.h;
+  return x>=bounds.left&&x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom;
+ });
+}
+const api={ORDER,LABELS,sector,assess,Observer,nextMissing,progress,direction,guidance,clearViewport,fitsViewport};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(root)root.AtlasSweep=api;
 })(typeof self!=='undefined'?self:typeof globalThis!=='undefined'?globalThis:null);

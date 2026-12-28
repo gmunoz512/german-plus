@@ -76,3 +76,30 @@ body:has(.app:not(.home-mode)){background:#090b0a}
 .app.immersive .sector-right[data-next=true]{border-right-color:#d6fa61}
 .app.immersive .sector-bottom[data-next=true]{border-bottom-color:#d6fa61}
 .app.immersive .sector-left[data-next=true]{border-left-color:#d6fa61}
+
+/* v5.2: keep the card clear of UI. Only the chrome itself is shaded;
+   never reduce contrast or brightness across the live camera pixels. */
+.app.immersive .camera[data-mode=live]::after{display:none}
+.app.immersive .top{background:#090b0ac9;min-height:52px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}
+.app.immersive .scan-tools{top:max(53px,calc(env(safe-area-inset-top) + 45px));gap:6px}
+.app.immersive .scan-tool{background:#11150ec9;min-height:34px;padding:6px 8px}
+.app.immersive .sweep-panel{
+ padding:8px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:#090b0af2;backdrop-filter:none;
+}
+.app.immersive .sweep-guidance{grid-template-columns:minmax(0,1fr) 46px;gap:10px;align-items:center}
+.app.immersive .sweep-copy{grid-column:1;grid-row:1;min-width:0}
+.app.immersive .sweep-dial{grid-column:2;grid-row:1;width:46px;height:46px}
+.app.immersive .sweep-dial-center{width:36px;height:36px;gap:0}
+.app.immersive .sweep-card-icon{display:none}
+.app.immersive .sweep-dial-center b{font-size:11px;color:#f6f5ed}
+.app.immersive .sweep-sector{border-width:3px}
+.app.immersive .sweep-target{font-size:10px;line-height:1;letter-spacing:.05em;margin:0 0 3px;color:#d6fa61}
+.app.immersive .sweep-copy strong{font-size:clamp(22px,5.8vw,27px);line-height:1.05;color:#fff;letter-spacing:-.02em}
+.app.immersive .sweep-copy p{font-size:12px;line-height:1.25;color:#f1f4eb;margin:4px 0 0;min-height:15px}
+.app.immersive .sweep-coverage{display:none}
+.app.immersive .sweep-actions{margin-top:5px;gap:8px}
+.app.immersive .sweep-actions .button{min-height:40px;padding:8px 12px;font-size:15px}
+.app.immersive .sweep-actions .text-button{min-height:40px;padding:5px 4px;color:#f6f5ed;font-size:12px}
+.app.immersive .camera[data-mode=live] .guide-card span{width:17px;height:17px;border-width:2px}
+@media(max-width:350px){.app.immersive .sweep-copy p{font-size:11px}.app.immersive .sweep-actions{gap:4px}.app.immersive .sweep-actions .button{padding-inline:8px;font-size:13px}.app.immersive .sweep-actions .text-button{font-size:11px}}
